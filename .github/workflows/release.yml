@@ -58,14 +58,14 @@ jobs:
           if (-not (Test-Path "$dir/editor_glossary.json")) { throw 'дані не поруч із програмою' }
           if (Test-Path "$dir/editor_errors.log") { Get-Content "$dir/editor_errors.log"; throw 'є помилки в журналі' }
           Stop-Process $app
-      # Назви файлів сталі: за ними версії 1.x знаходять оновлення
+      # Назви файлів сталі: LB.Editor-Portable.exe шукає update.rs. Файлу "LB.Editor.exe" бути не має, див. там само
       - shell: bash
         run: |
           mkdir out
           T=src-tauri/target
           case "$RUNNER_OS" in
             Windows)
-              cp $T/release/lb-editor.exe "out/LB.Editor.exe"
+              cp $T/release/lb-editor.exe "out/LB.Editor-Portable.exe"
               cp $T/release/bundle/nsis/*.exe "out/LB.Editor-Setup.exe" ;;
             Linux) cp $T/release/bundle/appimage/*.AppImage out/LB-linux.AppImage ;;
             macOS) cp $T/universal-apple-darwin/release/bundle/dmg/*.dmg out/LB-mac.dmg ;;

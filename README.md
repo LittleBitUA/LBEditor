@@ -12,8 +12,8 @@
 
 | Платформа | Файл | Опис |
 |-----------|------|------|
-| Windows | `LB Editor.exe` | Портативна версія (без інсталяції) |
-| Windows | `LB Editor-Setup.exe` | Інсталятор (NSIS) |
+| Windows | `LB.Editor-Portable.exe` | Портативна версія (без інсталяції) |
+| Windows | `LB.Editor-Setup.exe` | Інсталятор (NSIS) |
 | Linux | `LB-linux.AppImage` | AppImage (запускається без інсталяції) |
 | macOS | `LB-mac.dmg` | DMG-образ для macOS |
 
@@ -81,8 +81,8 @@
 
 **Windows:**
 ```
-LB Editor.exe          — портативна, запускається напряму
-LB Editor-Setup.exe    — інсталятор
+LB.Editor-Portable.exe — портативна, запускається напряму
+LB.Editor-Setup.exe    — інсталятор
 ```
 
 **Linux:**

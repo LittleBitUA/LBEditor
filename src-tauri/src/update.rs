@@ -8,7 +8,9 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 const REPO: &str = "LittleBitUA/LBEditor";
-const ASSET: &str = "LB.Editor.exe";
+// Не "LB.Editor.exe": портативні версії 1.x, знайшовши таку назву, замінюють свою
+// тимчасову копію замість програми й більше не запускаються. Без неї вони ведуть на сторінку релізу.
+const ASSET: &str = "LB.Editor-Portable.exe";
 
 fn agent() -> ureq::Agent {
     ureq::AgentBuilder::new().user_agent("LB-Editor-Updater").timeout_connect(Duration::from_secs(15)).build()
