@@ -97,9 +97,9 @@
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important; /* не 0.01ms: типовий transition — all, і кожна зміна запізнювалася б на кадр */
   }
   .progress-bar-fill { transition: none; }
   .modal { animation: none; }
   .gloss-cloud { animation: none; }
-}
+}

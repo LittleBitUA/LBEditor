@@ -205,7 +205,7 @@ const body = async (T, dir) => {
     const native = await host.call('native_glass');
     check(root.classList.contains('native-glass') === native, 'клас native-glass');
     if (native) check(getComputedStyle(root).backgroundColor === 'rgba(0, 0, 0, 0)', 'фон вікна непрозорий');
-    applyTheme('dark'); await wait(60); check(getComputedStyle(document.body).backgroundColor === 'rgb(27, 27, 27)', 'темна тема прозора');
+    applyTheme('dark'); check(getComputedStyle(document.body).backgroundColor === 'rgb(27, 27, 27)', 'фон темної теми: ' + getComputedStyle(document.body).backgroundColor + ', спокійний рух: ' + matchMedia('(prefers-reduced-motion: reduce)').matches);
     applyTheme('glass');
     note('системне скло macOS: ' + native);
   });
