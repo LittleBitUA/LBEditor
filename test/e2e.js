@@ -205,13 +205,13 @@ const body = async (T, dir) => {
     const native = await host.call('native_glass');
     check(root.classList.contains('native-glass') === native, 'клас native-glass');
     if (native) check(getComputedStyle(root).backgroundColor === 'rgba(0, 0, 0, 0)', 'фон вікна непрозорий');
-    applyTheme('dark'); check(getComputedStyle(document.body).backgroundColor === 'rgb(27, 27, 27)', 'темна тема прозора');
+    applyTheme('dark'); await wait(60); check(getComputedStyle(document.body).backgroundColor === 'rgb(27, 27, 27)', 'темна тема прозора');
     applyTheme('glass');
     note('системне скло macOS: ' + native);
   });
   await step('меню заголовка', async () => {
-    host.env.customFrame = true;
-    await setupTitlebar();
+    // На Windows меню вже створив init()
+    if (!host.env.customFrame) { host.env.customFrame = true; await setupTitlebar(); }
     check(appMenu.buttons.length === 7, 'меню: ' + appMenu.buttons.length);
     await openAppMenu(1);
     _monacoFlat.focus();

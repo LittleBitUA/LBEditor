@@ -23,7 +23,6 @@ jobs:
       - run: npm run test:parity
 
   build:
-    needs: test
     strategy:
       matrix:
         include:
@@ -77,7 +76,7 @@ jobs:
           path: out/*
 
   release:
-    needs: build
+    needs: [test, build]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
