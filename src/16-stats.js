@@ -7,42 +7,8 @@
   return cyrCount >= latCount ? 'ua' : 'en';
 }
 
-function calculateExtendedStatsSync() {
-  let totalEntries = state.entries.length;
-  let totalLines = 0, uaLines = 0, enLines = 0, neutralLines = 0;
-  let totalWords = 0, uaWords = 0, enWords = 0;
-  let totalChars = 0, uaChars = 0, enChars = 0;
-
-  for (const entry of state.entries) {
-    const lines = getTextLinesForEntry(entry);
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-
-      totalLines++;
-      const wc = countWords(trimmed);
-      totalWords += wc;
-      totalChars += trimmed.length;
-
-      const cls = classifyLine(trimmed);
-      if (cls === 'ua') {
-        uaLines++;
-        uaWords += wc;
-        uaChars += trimmed.length;
-      } else if (cls === 'neutral') {
-        neutralLines++;
-      } else {
-        enLines++;
-        enWords += wc;
-        enChars += trimmed.length;
-      }
-    }
-  }
-
-  // Percentage based on lines that actually need translation (excluding neutral)
-  const translatableLines = totalLines - neutralLines;
-  const uaPct = translatableLines > 0 ? (uaLines / translatableLines * 100) : 0;
-  const enPct = translatableLines > 0 ? (enLines / translatableLines * 100) : 0;
+async function calculateExtendedStats() {
+  const s = await host.call('calc_stats', { entries: state.entries.map(getTextLinesForEntry) });
 
   // Editing stats (files with 'edited' tag)
   let editedFiles = 0, editedLines = 0;
@@ -54,14 +20,8 @@ function calculateExtendedStatsSync() {
       editedLines += lines.filter(l => l.trim()).length;
     }
   }
-  const editPct = totalLines > 0 ? (editedLines / totalLines * 100) : 0;
-
-  return {
-    totalEntries, totalLines, totalWords, totalChars, neutralLines,
-    uaLines, uaWords, uaChars, uaPct,
-    enLines, enWords, enChars, enPct,
-    editedFiles, editedLines, editPct,
-  };
+  const editPct = s.totalLines > 0 ? (editedLines / s.totalLines * 100) : 0;
+  return { ...s, editedFiles, editedLines, editPct };
 }
 
 function _applyStatsToModal(s) {
@@ -341,10 +301,10 @@ const _detectCsvHeaders = libCsv.detectHeaders;
 const _parseCsvToObjects = libCsv.rowsToObjects;
 
 function _tryParseEntryCsv(entry) {
-  const raw = Array.isArray(entry.text) ? entry.text.join('\n') : (entry.text || '');
-  const lines = raw.split('\n').filter(l => l.trim());
+  // У відкритій таблиці один рядок entry.text — це рядок таблиці, навіть якщо в комірках є переноси
+  const lines = (isTableEntry(entry) ? entry.text : _getRawTextLines(entry)).filter(l => l.trim());
   if (lines.length < 2) return null;
-  const delim = _detectCsvDelimiter(lines.slice(0, 5));
+  const delim = isTableEntry(entry) ? tableDelim(entry) : _detectCsvDelimiter(lines.slice(0, 5));
   const firstFields = _splitCsvRow(lines[0], delim);
   if (firstFields.length < 2) return null;
   const hasHeaders = _detectCsvHeaders(lines[0], delim);
@@ -467,50 +427,24 @@ function _getRawTextLines(entry) {
   return Array.isArray(entry.text) ? entry.text : (typeof entry.text === 'string' ? entry.text.split('\n') : []);
 }
 
-function _applySchemaRegex(entry, editedLines, regexStr, group) {
-  const raw = _getRawTextLines(entry);
+function _applySchemaRegex(entry, editedLines, rule) {
   try {
-    const re = new RegExp(regexStr);
-    let editIdx = 0;
-    const result = [];
-    for (const line of raw) {
-      const m = line.match(re);
-      if (m && m[group] !== undefined && editIdx < editedLines.length) {
-        // Replace the captured group in the original line with the edited value
-        const captured = m[group];
-        const groupStart = m[0].indexOf(captured);
-        if (groupStart >= 0) {
-          const absStart = m.index + groupStart;
-          const absEnd = absStart + captured.length;
-          result.push(line.substring(0, absStart) + editedLines[editIdx] + line.substring(absEnd));
-        } else {
-          result.push(line);
-        }
-        editIdx++;
-      } else {
-        result.push(line);
-      }
-    }
-    entry.text = result;
+    const out = libRegex.apply(_getRawTextLines(entry).join('\n'), rule, editedLines);
+    if (out === null) return false;
+    entry.text = (state.appMode === 'jojo') ? out : out.split('\n');
     return true;
   } catch (e) {
-    logError('applySchemaRegex:' + regexStr, e);
+    logError('applySchemaRegex:' + rule.regex, e);
     return false;
   }
 }
 
-function _extractByRegex(entry, regexStr, group) {
+function _extractByRegex(entry, rule) {
   const raw = _getRawTextLines(entry);
   try {
-    const re = new RegExp(regexStr);
-    const lines = [];
-    for (const line of raw) {
-      const m = line.match(re);
-      if (m && m[group] !== undefined) lines.push(m[group]);
-    }
-    return lines.length > 0 ? lines : raw;
+    return libRegex.extract(raw.join('\n'), rule) || raw;
   } catch (e) {
-    logError('extractByRegex:' + regexStr, e);
+    logError('extractByRegex:' + rule.regex, e);
     return raw;
   }
 }
@@ -566,12 +500,13 @@ function _resolveEffectiveTextPaths(entry, schema) {
 }
 
 function getTextLinesForEntry(entry) {
+  if (isTableEntry(entry)) return tableCountedLines(entry);
   const schema = getFileSchema(entry);
 
   // Custom regex schema stays explicit — we don't auto-fall-through here.
   if (schema && schema.customSchemaIdx != null) {
     const cs = (state.settings.custom_schemas || [])[schema.customSchemaIdx];
-    if (cs && cs.regex) return _extractByRegex(entry, cs.regex, cs.group || 1);
+    if (cs && cs.regex) return _extractByRegex(entry, cs);
   }
 
   // SRT built-in schema — cue text only, blank line between cues
@@ -642,7 +577,7 @@ function applySchemaLinesToEntry(entry, editedLines) {
   if (schema && schema.customSchemaIdx != null) {
     const cs = (state.settings.custom_schemas || [])[schema.customSchemaIdx];
     if (cs && cs.regex) {
-      return _applySchemaRegex(entry, editedLines, cs.regex, cs.group || 1);
+      return _applySchemaRegex(entry, editedLines, cs);
     }
   }
 
@@ -786,24 +721,20 @@ function _applySchemaJsonInPlace(entry, editedLines, schema, origText) {
     const data = _tryParseEntryData(entry);
     if (!data) return false;
 
-    // Which paths the schema selected, as a set of path shapes the text
-    // scanner produces ("rows.*.text", "title").
-    const wanted = new Set(schema.textPaths);
-    const slots = libJsonEdit.scanStrings(origText).filter(s => wanted.has(s.path));
-
-    // The parsed view is the source of truth for how many values there are and
-    // in what order; if the text scan disagrees, bail out rather than guess.
-    const origVals = [];
-    const items = Array.isArray(data) ? data : [data];
-    for (const item of items) {
+    // Address every selected value in the parsed data, then find the literal at
+    // the same address in the text. If the two disagree, bail out rather than guess.
+    const literals = new Map(libJsonEdit.scanStrings(origText).map(s => [s.at, s]));
+    const isArr = Array.isArray(data);
+    const slots = [], origVals = [];
+    (isArr ? data : [data]).forEach((item, i) => {
       for (const pathStr of schema.textPaths) {
-        for (const v of extractByPath(item, pathStr)) origVals.push(v);
+        for (const slot of _collectWritableSlots(item, pathStr)) {
+          slots.push(literals.get((isArr ? [i, ...slot.path] : slot.path).join('\0')));
+          origVals.push(slot.container[slot.key]);
+        }
       }
-    }
-    if (slots.length !== origVals.length) return false;
-    for (let i = 0; i < slots.length; i++) {
-      if (slots[i].value !== origVals[i]) return false; // order mismatch
-    }
+    });
+    if (slots.some((s, i) => !s || s.value !== origVals[i])) return false;
 
     // Map the flat editor lines onto the values, honouring multi-line values.
     const newValues = [];
@@ -900,6 +831,16 @@ function _applySchemaXml(entry, editedLines, schema, origText) {
     const lc = ov.split('\n').length;
     newVals.push(editedLines.slice(lineIdx, lineIdx + lc).join('\n'));
     lineIdx += lc;
+  }
+
+  // Exact addresses first: equal strings in different elements must not be mixed up.
+  const at = libXmlEdit.scan(origText);
+  const spots = schema.textPaths.flatMap(p => _collectWritableSlots(data, p)).map(s => at.get(s.path.join('\0')));
+  if (spots.every((s, i) => s && s.value.trim() === origVals[i].trim())) {
+    const edits = spots.map((s, i) => ({ ...s, value: (s.attr ? _xmlEncodeAttr : _xmlEncodeText)(newVals[i]) }))
+      .filter((_, i) => origVals[i] !== newVals[i]).sort((a, b) => a.start - b.start);
+    const out = libRegex.splice(origText, edits);
+    if (out !== null) { entry.text = out.split('\n'); return true; }
   }
 
   // Replace values directly in the original XML text to preserve formatting.
@@ -1068,6 +1009,7 @@ function showSchemaModal() {
     showInfo('Схема', 'Спочатку завантажте файл.');
     return;
   }
+  if (_ssViewActive) { showColumnsModal(); return; }
 
   const overlay = document.getElementById('schema-overlay');
   const modal = document.getElementById('schema-modal');
@@ -1118,13 +1060,14 @@ function showSchemaModal() {
   }
 
   treeEl.innerHTML = '';
+  _schemaSel = null;
   const searchEl = document.getElementById('schema-search');
   if (searchEl) { searchEl.value = ''; }
   const treeSample = (parseAs === 'keyvalue' || parseAs === 'csv') ? mergedSample : sample;
   if (parseAs === 'srt') {
     treeEl.innerHTML = _srtSchemaNoteHtml();
   } else if (treeSample && typeof treeSample === 'object') {
-    renderSchemaNode(treeEl, treeSample, '', selectedPaths, 0);
+    _renderSchemaTree(treeSample, selectedPaths);
   } else {
     treeEl.innerHTML = '<div style="padding:8px;color:var(--text-muted);font-size:12px;">Структурованих даних не знайдено. Використовуйте regex-схеми вище.</div>';
   }
@@ -1166,94 +1109,99 @@ function hideSchemaModal() {
 // just the search box. The cap doesn't affect what's selectable on Apply.
 const SCHEMA_RENDER_CAP = 500;
 
-function renderSchemaNode(container, obj, parentPath, selectedPaths, depth) {
+let _schemaSel = null; // що позначено в дереві — див. createSelection у lib/schema-paths.js
+
+function _renderSchemaTree(sample, paths) {
+  const treeEl = document.getElementById('schema-tree');
+  treeEl.innerHTML = '';
+  _schemaSel = libPaths.createSelection(sample, paths);
+  renderSchemaNode(treeEl, sample, '');
+  _syncSchemaChecks(treeEl);
+}
+
+function _syncSchemaChecks(root) {
+  for (const check of root.querySelectorAll('.schema-check')) {
+    const on = _schemaSel.state(check.dataset.path);
+    check.checked = on === 'all';
+    check.indeterminate = on === 'some';
+  }
+}
+
+const _schemaIsBranch = (type) => type === 'object' || type === 'object-array' || type === 'string-array';
+const SCHEMA_OPEN_LIST = 12; // коротші списки рядків розгорнуті одразу
+
+// Окремі елементи списку: рядки з прапорцями або об'єкти, які розгортаються у свої поля.
+function _renderSchemaElements(container, list, path) {
+  list.slice(0, SCHEMA_RENDER_CAP).forEach((val, i) => {
+    if (typeof val === 'string' || (val && typeof val === 'object')) _renderSchemaRow(container, `[${i}]`, val, `${path}.${i}`);
+  });
+  if (list.length > SCHEMA_RENDER_CAP) _schemaNote(container, `… ще ${list.length - SCHEMA_RENDER_CAP} елементів не показано`);
+}
+
+function _schemaNote(container, text) {
+  const note = document.createElement('div');
+  note.className = 'schema-node schema-truncated-note';
+  note.textContent = text;
+  container.appendChild(note);
+}
+
+// Рядок дерева; вміст гілки малюється, коли її розгортають уперше.
+function _renderSchemaRow(container, label, val, path, opts = {}) {
+  const type = getSchemaValueType(val);
+  const node = document.createElement('div');
+  node.className = 'schema-node';
+  const span = (cls, text) => { const el = document.createElement('span'); el.className = cls; el.textContent = text; node.appendChild(el); return el; };
+  const branch = !!opts.fill || _schemaIsBranch(type);
+  const toggle = span('schema-toggle' + (branch ? '' : ' empty'), '');
+  if (!opts.fill && (type === 'string' || type === 'string-array')) {
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.className = 'schema-check';
+    check.dataset.path = path;
+    if (type === 'string-array') check.title = 'Усі елементи списку';
+    node.appendChild(check);
+  } else span('schema-nocheck', '');
+  span('schema-key', label).classList.toggle('schema-index', /^\[\d+\]$/.test(label));
+  if (!opts.fill) {
+    if (!/^\[/.test(label) || type !== 'string') span('schema-type', formatSchemaType(val, type));
+    const preview = getSchemaPreview(val, type);
+    if (preview) span('schema-preview', preview).title = typeof val === 'string' ? val : '';
+  }
+  container.appendChild(node);
+  if (!branch) return;
+
+  const children = document.createElement('div');
+  children.className = 'schema-children';
+  container.appendChild(children);
+  const fill = opts.fill || ((el) => {
+    if (type === 'object') renderSchemaNode(el, val, path);
+    else if (type === 'string-array') _renderSchemaElements(el, val, path);
+    else {
+      renderSchemaNode(el, val[0], path + '.*');
+      _renderSchemaRow(el, `окремі елементи (${val.length})`, null, path, { fill: (inner) => _renderSchemaElements(inner, val, path), open: _schemaSel.hasInside(path, true) });
+    }
+  });
+  const show = (open) => {
+    if (open && !children.firstChild) { fill(children); _syncSchemaChecks(children); }
+    children.classList.toggle('collapsed', !open);
+    toggle.textContent = open ? '\u25BE' : '\u25B8';
+  };
+  toggle.addEventListener('click', () => show(children.classList.contains('collapsed')));
+  // Довгі списки й окремі об'єкти згорнуті, доки в них нічого не вибрано
+  const short = type !== 'string-array' || val.length <= SCHEMA_OPEN_LIST;
+  show(opts.open ?? ((short && !label.startsWith('[')) || _schemaSel.hasInside(path)));
+}
+
+function renderSchemaNode(container, obj, parentPath) {
   if (!obj || typeof obj !== 'object') return;
 
   const allKeys = Object.keys(obj);
   const truncated = allKeys.length > SCHEMA_RENDER_CAP;
   const keys = truncated ? allKeys.slice(0, SCHEMA_RENDER_CAP) : allKeys;
   for (const key of keys) {
-    const val = obj[key];
-    const fullPath = parentPath ? parentPath + '.' + key : key;
-    const valType = getSchemaValueType(val);
-
-    const node = document.createElement('div');
-    node.className = 'schema-node';
-
-    // Toggle for collapsible nodes
-    const toggle = document.createElement('span');
-    toggle.className = 'schema-toggle';
-    const hasChildren = valType === 'object' || valType === 'object-array';
-    toggle.textContent = hasChildren ? '\u25BE' : '';
-    if (!hasChildren) toggle.classList.add('empty');
-    node.appendChild(toggle);
-
-    // Checkbox for text-like fields
-    const isTextLike = valType === 'string' || valType === 'string-array';
-    if (isTextLike) {
-      const check = document.createElement('input');
-      check.type = 'checkbox';
-      check.className = 'schema-check';
-      check.dataset.path = fullPath;
-      check.checked = selectedPaths.has(fullPath);
-      node.appendChild(check);
-    } else {
-      // Spacer to align
-      const sp = document.createElement('span');
-      sp.style.width = '20px';
-      sp.style.flexShrink = '0';
-      node.appendChild(sp);
-    }
-
-    // Key name
-    const keyEl = document.createElement('span');
-    keyEl.className = 'schema-key';
-    keyEl.textContent = key;
-    node.appendChild(keyEl);
-
-    // Type badge
-    const typeEl = document.createElement('span');
-    typeEl.className = 'schema-type';
-    typeEl.textContent = formatSchemaType(val, valType);
-    node.appendChild(typeEl);
-
-    // Preview
-    const preview = getSchemaPreview(val, valType);
-    if (preview) {
-      const prevEl = document.createElement('span');
-      prevEl.className = 'schema-preview';
-      prevEl.textContent = preview;
-      node.appendChild(prevEl);
-    }
-
-    container.appendChild(node);
-
-    // Children for objects / object-arrays
-    if (hasChildren) {
-      const childContainer = document.createElement('div');
-      childContainer.className = 'schema-children';
-
-      if (valType === 'object') {
-        renderSchemaNode(childContainer, val, fullPath, selectedPaths, depth + 1);
-      } else if (valType === 'object-array' && val.length > 0 && typeof val[0] === 'object') {
-        renderSchemaNode(childContainer, val[0], fullPath + '.*', selectedPaths, depth + 1);
-      }
-
-      container.appendChild(childContainer);
-
-      toggle.addEventListener('click', () => {
-        const collapsed = childContainer.classList.toggle('collapsed');
-        toggle.textContent = collapsed ? '\u25B8' : '\u25BE';
-      });
-    }
+    _renderSchemaRow(container, key, obj[key], parentPath ? parentPath + '.' + key : key);
   }
-  if (truncated) {
-    const note = document.createElement('div');
-    note.className = 'schema-node schema-truncated-note';
-    note.style.cssText = 'opacity:0.7;font-style:italic;padding-left:24px;font-size:11px;color:var(--text-muted);';
-    note.textContent = `\u2026 \u0449\u0435 ${allKeys.length - SCHEMA_RENDER_CAP} \u043A\u043B\u044E\u0447\u0456\u0432 \u043F\u0440\u0438\u0445\u043E\u0432\u0430\u043D\u043E (\u043F\u043E\u043A\u0430\u0437\u0430\u043D\u043E \u043F\u0435\u0440\u0448\u0456 ${SCHEMA_RENDER_CAP}). \u0412\u0438\u043A\u043E\u0440\u0438\u0441\u0442\u043E\u0432\u0443\u0439\u0442\u0435 \u043F\u043E\u0448\u0443\u043A \u0432\u0438\u0449\u0435.`;
-    container.appendChild(note);
-  }
+  if (truncated) _schemaNote(container, `… ще ${allKeys.length - SCHEMA_RENDER_CAP} ключів приховано (показано перші ${SCHEMA_RENDER_CAP}). Використовуйте пошук вище.`);
 }
 
 function getSchemaValueType(val) {
@@ -1300,8 +1248,7 @@ function getSchemaPreview(val, type) {
 }
 
 function collectSchemaPaths() {
-  const checks = document.querySelectorAll('#schema-tree .schema-check:checked');
-  return Array.from(checks).map(c => c.dataset.path);
+  return _schemaSel ? _schemaSel.list() : [];
 }
 
 const _schemaPathLeaf = libPaths.pathLeaf;
@@ -1394,6 +1341,7 @@ function setupSchemaModal() {
     // Re-open modal with new parse
     const treeEl = document.getElementById('schema-tree');
     if (parseAs === 'srt') {
+      _schemaSel = null;
       treeEl.innerHTML = _srtSchemaNoteHtml();
       return;
     }
@@ -1416,8 +1364,7 @@ function setupSchemaModal() {
       }
     }
 
-    treeEl.innerHTML = '';
-    renderSchemaNode(treeEl, sample, '', selectedPaths, 0);
+    _renderSchemaTree(sample, selectedPaths);
   });
 
   document.getElementById('schema-btn').addEventListener('click', showSchemaModal);
@@ -1426,7 +1373,9 @@ function setupSchemaModal() {
   let _schemaLastCheck = null;
   document.getElementById('schema-tree').addEventListener('click', (e) => {
     const check = e.target.closest('.schema-check');
-    if (!check) return;
+    if (!check || !_schemaSel) return;
+    const on = check.checked;
+    _schemaSel.set(check.dataset.path, on);
     if (e.shiftKey && _schemaLastCheck && _schemaLastCheck !== check && _schemaLastCheck.isConnected) {
       // Only checkboxes the user can actually see take part in the range —
       // collapsed subtrees and search-filtered nodes must not be swept in.
@@ -1444,15 +1393,15 @@ function setupSchemaModal() {
         const depth = _schemaPathDepth(_schemaLastCheck.dataset.path);
         const oneField = leaf === _schemaPathLeaf(check.dataset.path) &&
                          depth === _schemaPathDepth(check.dataset.path);
-        const checked = check.checked;
         for (let i = lo; i <= hi; i++) {
           const p = all[i].dataset.path;
           if (oneField && (_schemaPathLeaf(p) !== leaf || _schemaPathDepth(p) !== depth)) continue;
-          all[i].checked = checked;
+          _schemaSel.set(p, on);
         }
       }
     }
     _schemaLastCheck = check;
+    _syncSchemaChecks(e.currentTarget);
   });
 
   // Search/filter in schema tree
@@ -1540,61 +1489,42 @@ function _renderCustomSchemaList() {
   applyRow.classList.toggle('hidden', schemas.length === 0);
 }
 
-function _updateRegexPreview(regexInput, groupInput) {
+function _regexRuleFromForm() {
+  return {
+    name: document.getElementById('schema-custom-name').value.trim(),
+    regex: document.getElementById('schema-custom-regex').value.trim(),
+    group: parseInt(document.getElementById('schema-custom-group').value, 10) || 1,
+    multiline: document.getElementById('schema-custom-multiline').checked,
+  };
+}
+
+function _updateRegexPreview() {
   const previewEl = document.getElementById('schema-custom-preview');
-  const regexStr = regexInput.value.trim();
-  if (!regexStr) { previewEl.classList.add('hidden'); return; }
-
-  let re;
-  try { re = new RegExp(regexStr); } catch (_) {
-    previewEl.innerHTML = '<div class="schema-custom-preview-no">Некоректний regex</div>';
-    previewEl.classList.remove('hidden');
-    return;
-  }
-
-  const group = parseInt(groupInput.value, 10) || 1;
-  const entry = (state.currentIndex >= 0 && state.currentIndex < state.entries.length)
-    ? state.entries[state.currentIndex] : state.entries[0];
-  if (!entry) { previewEl.classList.add('hidden'); return; }
-
-  const allLines = _getRawTextLines(entry);
-  // Show first 10 lines that actually match the regex
-  const matchedLines = [];
-  for (const line of allLines) {
-    if (matchedLines.length >= 10) break;
-    if (line.match(re)) matchedLines.push(line);
-  }
-  // If no matches at all, show first 10 lines as context
-  const lines = matchedLines.length > 0 ? matchedLines : allLines.slice(0, 10);
+  const rule = _regexRuleFromForm();
+  const entry = state.entries[state.currentIndex] || state.entries[0];
+  previewEl.classList.toggle('hidden', !rule.regex || !entry);
+  if (!rule.regex || !entry) return;
   previewEl.innerHTML = '';
-  for (const line of lines) {
+  const add = (cls, ...parts) => {
     const div = document.createElement('div');
-    div.className = 'schema-custom-preview-line';
-    const m = line.match(re);
-    if (m && m[group] !== undefined) {
-      const captured = m[group];
-      const idx = line.indexOf(captured, m.index);
-      if (idx >= 0) {
-        div.appendChild(document.createTextNode(line.substring(0, idx)));
-        const span = document.createElement('span');
-        span.className = 'schema-custom-preview-match';
-        span.textContent = captured;
-        div.appendChild(span);
-        div.appendChild(document.createTextNode(line.substring(idx + captured.length)));
-      } else {
-        div.textContent = line;
-        const tag = document.createElement('span');
-        tag.className = 'schema-custom-preview-match';
-        tag.textContent = ` → ${captured}`;
-        div.appendChild(tag);
-      }
-    } else {
-      div.classList.add('schema-custom-preview-no');
-      div.textContent = line || '(порожній рядок)';
-    }
+    div.className = 'schema-custom-preview-line ' + cls;
+    div.append(...parts);
     previewEl.appendChild(div);
+  };
+  const text = _getRawTextLines(entry).join('\n');
+  let found;
+  try { found = libRegex.findMatches(text, rule); } catch (_) { add('schema-custom-preview-no', 'Некоректний regex'); return; }
+  const mark = (s) => { const el = document.createElement('span'); el.className = 'schema-custom-preview-match'; el.textContent = s || '∅'; return el; };
+  add('schema-custom-preview-no', found.length ? `Збігів: ${found.length}` : 'Збігів немає. Початок файлу:');
+  for (const m of found.slice(0, 10)) {
+    const at = libRegex.groupRange(m, rule.group);
+    if (!at) { add('schema-custom-preview-no', `рядок ${m.line + 1}: групи ${rule.group} у збігу немає`); continue; }
+    // Увесь рядок (або кілька), де стоїть збіг
+    const from = text.lastIndexOf('\n', m.start - 1) + 1;
+    const to = text.indexOf('\n', m.end);
+    add('', text.slice(from, at.start), mark(text.slice(at.start, at.end)), text.slice(at.end, to < 0 ? text.length : to));
   }
-  previewEl.classList.remove('hidden');
+  if (!found.length) for (const line of text.split('\n', 10)) add('schema-custom-preview-no', line || '(порожній рядок)');
 }
 
 function _setupCustomSchemaUI() {
@@ -1608,15 +1538,22 @@ function _setupCustomSchemaUI() {
   let _previewTimer = null;
   function schedulePreview() {
     clearTimeout(_previewTimer);
-    _previewTimer = setTimeout(() => _updateRegexPreview(regexInput, groupInput), 200);
+    _previewTimer = setTimeout(_updateRegexPreview, 200);
   }
-  regexInput.addEventListener('input', schedulePreview);
+  const multiInput = document.getElementById('schema-custom-multiline');
+  let multiTouched = false; // доки прапорець не чіпали, його ставить сам вираз
+  regexInput.addEventListener('input', () => {
+    if (!multiTouched) multiInput.checked = libRegex.spansLines(regexInput.value) || /\[\\s\\S\]|\[\\S\\s\]/.test(regexInput.value);
+    schedulePreview();
+  });
+  multiInput.addEventListener('change', () => { multiTouched = true; schedulePreview(); });
   groupInput.addEventListener('input', schedulePreview);
 
   addBtn.addEventListener('click', () => {
     _editingIdx = -1;
     nameInput.value = '';
     regexInput.value = '';
+    multiInput.checked = false; multiTouched = false;
     groupInput.value = '1';
     document.getElementById('schema-custom-preview').classList.add('hidden');
     editor.classList.remove('hidden');
@@ -1636,6 +1573,7 @@ function _setupCustomSchemaUI() {
     nameInput.value = cs.name || '';
     regexInput.value = cs.regex || '';
     groupInput.value = cs.group || 1;
+    multiInput.checked = libRegex.isMultiline(cs); multiTouched = cs.multiline !== undefined;
     editor.classList.remove('hidden');
     schedulePreview();
     nameInput.focus();
@@ -1648,16 +1586,15 @@ function _setupCustomSchemaUI() {
   });
 
   document.getElementById('schema-custom-save-btn').addEventListener('click', () => {
-    const name = nameInput.value.trim();
-    const regex = regexInput.value.trim();
-    const group = parseInt(groupInput.value, 10) || 1;
+    const rule = _regexRuleFromForm();
+    const { name, regex } = rule;
     if (!name || !regex) { showInfo('Помилка', 'Введіть назву та регулярний вираз.'); return; }
     try { new RegExp(regex); } catch (_) { showInfo('Помилка', 'Некоректний регулярний вираз.'); return; }
     if (!state.settings.custom_schemas) state.settings.custom_schemas = [];
     if (_editingIdx >= 0 && _editingIdx < state.settings.custom_schemas.length) {
-      state.settings.custom_schemas[_editingIdx] = { name, regex, group };
+      state.settings.custom_schemas[_editingIdx] = rule;
     } else {
-      state.settings.custom_schemas.push({ name, regex, group });
+      state.settings.custom_schemas.push(rule);
     }
     _editingIdx = -1;
     saveSettings(state.settings);
@@ -1737,32 +1674,11 @@ async function showStatsModal() {
 
   let s;
   try {
-    if (_analysisWorker) {
-      s = await sendToAnalysisWorker({
-        type: 'calc-stats',
-        entries: serializeEntries(state.entries),
-      });
-    } else {
-      s = calculateExtendedStatsSync();
-    }
-  } catch (_) {
-    s = calculateExtendedStatsSync();
-  }
-  // Worker doesn't know about entry tags — compute editing stats on main thread
-  if (s && s.editedLines === undefined) {
-    let editedFiles = 0, editedLines = 0;
-    for (const entry of state.entries) {
-      const tagData = getEntryTagData(entry);
-      if (tagData.tag === 'edited') {
-        editedFiles++;
-        const lines = getTextLinesForEntry(entry);
-        editedLines += lines.filter(l => l.trim()).length;
-      }
-    }
-    const editPct = s.totalLines > 0 ? (editedLines / s.totalLines * 100) : 0;
-    s.editedFiles = editedFiles;
-    s.editedLines = editedLines;
-    s.editPct = editPct;
+    s = await calculateExtendedStats();
+  } catch (e) {
+    hideStatsModal();
+    showInfo('Помилка', 'Не вдалося порахувати статистику:\n' + e.message);
+    return;
   }
   _applyStatsToModal(s);
 }
@@ -1781,4 +1697,4 @@ function showRefModal() {
   document.getElementById('ref-modal').classList.remove('hidden');
 }
 function hideRefModal() {
-  document.getElementById('ref-overlay').classList.add('hidden');
+  document.getElementById('ref-overlay').classList.add('hidden');

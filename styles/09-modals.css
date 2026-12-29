@@ -369,7 +369,7 @@
   background: var(--bg-glass-hover);
   color: var(--text-primary);
 }
-.compare-log-add     { border-left: 3px solid #4ade80; }
+.compare-log-add     { border-left: 3px solid var(--tag-translated); }
 .compare-log-del     { border-left: 3px solid #f87171; }
 .compare-log-changed { border-left: 3px solid #facc15; }
 

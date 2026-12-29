@@ -1,4 +1,5 @@
   { label: 'Довідка перекладача', action: () => showRefModal(), cat: 'Довідка' },
+  { label: 'Проаналізувати переклад...', shortcut: '', action: () => showTermsModal(), cat: 'Словник' },
   { label: 'Часті слова...', shortcut: 'Ctrl+Shift+A', action: () => showFreqModal(), cat: 'Словник' },
   { label: 'Закладка (поставити/зняти)', shortcut: 'F2', action: () => toggleEntryBookmark(), cat: 'Закладки' },
   { label: 'Наступна закладка', shortcut: 'Ctrl+F2', action: () => goToNextBookmark(), cat: 'Закладки' },
@@ -248,7 +249,7 @@ let _recentMenuTimer = null;
 
 function refreshRecentMenu(keys) {
   if (Array.isArray(keys)) {
-    const sig = keys.join(' ');
+    const sig = keys.join('\n');
     if (sig === _recentMenuSig) return; // same projects — menu is still correct
     _recentMenuSig = sig;
   } else {
@@ -257,8 +258,8 @@ function refreshRecentMenu(keys) {
   if (_recentMenuTimer) clearTimeout(_recentMenuTimer);
   _recentMenuTimer = setTimeout(() => {
     _recentMenuTimer = null;
-    try { ipcRenderer.send('menu:refresh-recent'); }
-    catch (e) { logError('refreshRecentMenu', e); }
+    // Меню читає файл сесій, тож спершу дочекатися його запису
+    host.flush().then(() => host.call('refresh_recent')).catch(e => logError('refreshRecentMenu', e));
   }, 400);
 }
 
@@ -363,10 +364,8 @@ function loadGlossary() {
 function mergeGlossaries() {
   // Project overrides global on conflicts
   state.glossary = Object.assign({}, state.globalGlossary, state.projectGlossary);
-  _glossaryKeysCacheStr = ''; // invalidate highlight cache
   _glossaryRegexMapVersion = ''; // invalidate per-key regex cache
-  _glossValuesCacheLen = -1; // invalidate spell check glossary cache
-  sendGlossaryToWorker();
+  sendGlossary();
   requestNavPrecompute();
 }
 
@@ -427,7 +426,7 @@ async function _fillWelcomeVersion() {
   const el = document.getElementById('welcome-version');
   if (!el || el.textContent) return;
   try {
-    const v = await ipcRenderer.invoke('app:get-version');
+    const v = host.env.version;
     if (v) el.textContent = 'v' + v;
   } catch (e) {
     logError('welcomeVersion', e);
@@ -499,8 +498,8 @@ async function _buildRecentFilesListAsync(container) {
     const isTxtDir = key.startsWith('txtdir:');
     return isTxtDir ? key.slice(7) : key;
   });
-  const existsResult = await ioExistsBatch(pathsToCheck);
-  const existsMap = existsResult.results;
+  // Асинхронно: недоступний мережевий диск не має підвішувати вікно
+  const existsMap = await host.call('exists_batch', { paths: pathsToCheck });
 
   container.innerHTML = '';
   for (const [key, data] of recent) {
@@ -660,4 +659,3 @@ function setupWelcomeListeners() {
     });
   }
 }
-

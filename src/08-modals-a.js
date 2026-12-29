@@ -63,7 +63,7 @@ function setStatus(msg) { dom.statusText.textContent = msg; }
 
 function setTitle(title) {
   document.title = title;
-  ipcRenderer.send('window:set-title', title);
+  host.setTitle(title);
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -537,4 +537,4 @@ function showGlossaryModal() {
     opt.value = 'project';
     opt.textContent = state.projectDictName;
     select.appendChild(opt);
-    select.value = 'project'; // default to project dict when available
+    select.value = 'project'; // default to project dict when available

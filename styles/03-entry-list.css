@@ -58,8 +58,8 @@
 
 .entry-item.dirty .entry-item-idx { color: var(--dirty); }
 
-.entry-item.tag-translated::before { background: #4ade80; }
-.entry-item.tag-edited::before { background: #fb923c; }
+.entry-item.tag-translated::before { background: var(--tag-translated); }
+.entry-item.tag-edited::before { background: var(--tag-edited); }
 /* Selection wins over tag colour so the cursor is never ambiguous */
 .entry-item.tag-translated.active::before,
 .entry-item.tag-edited.active::before { background: var(--accent); }
@@ -116,10 +116,10 @@
 .entry-item:hover .entry-item-preview-text,
 .entry-item.active .entry-item-preview-text { color: var(--text-secondary); }
 
-.entry-item.entry-external::before { background: #60a5fa; }
+.entry-item.entry-external::before { background: var(--external); }
 .entry-external-badge {
   font-size: 9px;
-  color: #60a5fa;
+  color: var(--external);
   margin-left: 4px;
   opacity: 0.8;
 }
@@ -132,7 +132,7 @@
   top: 50%;
   transform: translateY(-50%);
   font-size: 8px;
-  color: #5b8def;
+  color: var(--bookmark);
   opacity: 0.85;
 }
 .hide-bookmarks .entry-item.entry-bookmark::after { content: none; }
@@ -157,7 +157,7 @@
 }
 .bm-row-del:hover { color: var(--danger, #ef4444); }
 
-.ctx-dot-bookmark { background: #5b8def; }
+.ctx-dot-bookmark { background: var(--bookmark); }
 
 /* ═══ Minimap ═══ */
 #entry-list-row {
@@ -208,9 +208,9 @@
 }
 .hist-source[data-src="edit"]    { background: var(--accent); }
 .hist-source[data-src="replace"] { background: #f59e0b; }
-.hist-source[data-src="glossary"]{ background: #4ade80; color: #1a1a1a; }
+.hist-source[data-src="glossary"]{ background: var(--tag-translated); color: #1a1a1a; }
 .hist-source[data-src="import"]  { background: #818cf8; }
-.hist-source[data-src="wrap"]    { background: #fb923c; }
+.hist-source[data-src="wrap"]    { background: var(--tag-edited); }
 .hist-preview {
   font-size: 12px;
   color: var(--text-secondary);
@@ -348,4 +348,4 @@
   margin-right: 2px;
   font-variant-numeric: tabular-nums;
 }
-
+

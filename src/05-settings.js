@@ -7,7 +7,11 @@ function loadSettings() {
   try {
     if (fs.existsSync(SETTINGS_FILE)) {
       const stored = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf-8'));
-      if (stored && typeof stored === 'object') Object.assign(result, stored);
+      if (stored && typeof stored === 'object') {
+        // Темна була типовою до 2.0: хто її не міняв, отримує нову типову
+        if (!stored.ui_version && (stored.theme || 'dark') === 'dark') delete stored.theme;
+        Object.assign(result, stored);
+      }
     }
   } catch (e) { logError('loadSettings', e); }
   // Migrate old reduce_blur → visual_effects
@@ -575,7 +579,9 @@ function renderMinimap() {
   ctx.clearRect(0, 0, w, h);
 
   const rowH = Math.max(1, h / n);
-  const colors = { translated: '#4ade80', edited: '#fb923c', dirty: '#f59e0b', bookmark: '#5b8def', empty: '#ef4444', normal: '#3a3a3c' };
+  const css = getComputedStyle(document.documentElement);
+  const cssColor = (name) => css.getPropertyValue(name).trim();
+  const colors = { translated: cssColor('--tag-translated'), edited: cssColor('--tag-edited'), dirty: cssColor('--dirty'), bookmark: cssColor('--bookmark'), empty: cssColor('--error'), normal: '#3a3a3c' };
 
   for (let i = 0; i < n; i++) {
     const entry = entries[i];
@@ -635,8 +641,8 @@ function setupMinimap() {
 // ─── Command Palette ─────────────────────────────────────
 
 const CMD_COMMANDS = [
-  { label: 'Відкрити файл...', shortcut: 'Ctrl+O', action: () => ipcRenderer.send('menu:action-invoke', 'open-file'), cat: 'Файл' },
-  { label: 'Відкрити теку...', shortcut: 'Ctrl+Shift+O', action: () => ipcRenderer.send('menu:action-invoke', 'open-folder'), cat: 'Файл' },
+  { label: 'Відкрити файл...', shortcut: 'Ctrl+O', action: () => openFile(), cat: 'Файл' },
+  { label: 'Відкрити теку...', shortcut: 'Ctrl+Shift+O', action: () => openTxtDirectory(), cat: 'Файл' },
   { label: 'Зберегти', shortcut: 'Ctrl+S', action: () => saveFile(), cat: 'Файл' },
   { label: 'Зберегти як...', shortcut: 'Ctrl+Shift+S', action: () => saveFileAs(), cat: 'Файл' },
   { label: 'Зберегти все', shortcut: 'Ctrl+Alt+S', action: () => saveAll(), cat: 'Файл' },
@@ -650,4 +656,4 @@ const CMD_COMMANDS = [
   { label: 'Автоперенесення...', shortcut: 'Ctrl+Shift+W', action: () => showWrapModal(), cat: 'Редагування' },
   { label: 'Статистика перекладу', shortcut: 'Ctrl+Shift+I', action: () => showStatsModal(), cat: 'Редагування' },
   { label: 'Відкрити словник', shortcut: 'Ctrl+G', action: () => showGlossaryModal(), cat: 'Словник' },
-  { label: 'Замінити зі словника', shortcut: 'Ctrl+Shift+G', action: () => applyGlossaryToEditor(), cat: 'Словник' },
+  { label: 'Замінити зі словника', shortcut: 'Ctrl+Shift+G', action: () => applyGlossaryToEditor(), cat: 'Словник' },

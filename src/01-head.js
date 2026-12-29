@@ -1,27 +1,8 @@
 'use strict';
 
-const fs = require('fs');
-const nodePath = require('path');
-const { ipcRenderer, clipboard, shell, webUtils } = require('electron');
-const nspell = require('nspell');
-const XLSX = require('xlsx');
-const { fork } = require('child_process');
-const { initMonaco } = require('./monaco-loader');
-
-// Pure format/schema logic lives in lib/ so it can be unit-tested outside
-// Electron (see test/). The renderer keeps only the entry-aware wrappers.
-const libSrt = require('./lib/srt');
-const libCsv = require('./lib/csv');
-const libKv = require('./lib/keyvalue');
-const libPaths = require('./lib/schema-paths');
-const libJsonEdit = require('./lib/json-edit');
-
-/** Wrapper around child_process.fork() that mimics worker_threads.Worker API */
-function forkWorker(scriptPath) {
-  const child = fork(scriptPath, [], { stdio: 'ignore' });
-  child.postMessage = (msg) => child.send(msg);
-  return child;
-}
+// fs, nodePath, host — ui/host.js; initMonaco — ui/monaco.js; XLSX — SheetJS.
+// Чиста логіка форматів живе в lib/ і тестується окремо.
+const { srt: libSrt, csv: libCsv, kv: libKv, schemaPaths: libPaths, jsonEdit: libJsonEdit, xmlEdit: libXmlEdit, regexText: libRegex } = LBLib;
 
 // ── Monaco Editor state ──────────────────────────────────────
 let _monaco = null;       // monaco namespace
@@ -44,30 +25,6 @@ let _syncScrollEnabled = false; // sync scroll between main editor and side pane
 let _syncScrollGuard = false;   // re-entrancy guard for sync scroll listeners
 let _syncScrollDisposers = [];  // dispose handles for the active scroll listeners
 let _schemaViewCurrentlyUsed = false; // whether current editor content is schema-filtered
-
-// ── Worker thread state ────────────────────────────────────
-let _highlightWorker = null;
-let _highlightWorkerReady = false;
-let _highlightRequestId = 0;
-const _pendingHighlight = new Map();
-
-let _analysisWorker = null;
-let _analysisRequestId = 0;
-const _analysisPending = new Map();
-
-let _ioWorker = null;
-let _ioRequestId = 0;
-const _ioPending = new Map();
-
-let _computeWorker = null;
-let _computeRequestId = 0;
-const _computePending = new Map();
-
-function getWorkerPath(filename) {
-  const devPath = nodePath.join(__dirname, filename);
-  const unpackedPath = devPath.replace('app.asar', 'app.asar.unpacked');
-  return fs.existsSync(unpackedPath) ? unpackedPath : devPath;
-}
 
 // ═══════════════════════════════════════════════════════════
 //  Monaco Editor — init & helpers
@@ -106,21 +63,47 @@ function registerLBTheme(monaco) {
   });
 }
 
+function registerGlassTheme(monaco) {
+  monaco.editor.defineTheme('lb-theme-glass', {
+    base: 'vs-dark',
+    inherit: true,
+    rules: [],
+    colors: {
+      'editor.background': '#00000000',
+      'editorGutter.background': '#00000000',
+      'editor.foreground': '#f5f5f5',
+      'editorLineNumber.foreground': '#77777d',
+      'editorLineNumber.activeForeground': '#ffc3a6',
+      'editorCursor.foreground': '#ffad85',
+      'editor.selectionBackground': '#ffad8540',
+      'editor.inactiveSelectionBackground': '#ffad8522',
+      'editorWarning.foreground': '#ff8a80',
+      'editorInfo.foreground': '#ff8a80',
+      'editorHoverWidget.background': '#28282b',
+      'editorHoverWidget.border': '#46464a',
+      'scrollbarSlider.background': '#ffffff1c',
+      'scrollbarSlider.hoverBackground': '#ffffff30',
+      'scrollbarSlider.activeBackground': '#ffad8560',
+    }
+  });
+}
+
 function updateMonacoTheme(themeId) {
   if (!_monaco) return;
   const isLight = LIGHT_THEMES.has(themeId) ||
     (themeId && themeId.startsWith('custom:') && state.settings.custom_themes?.[themeId] &&
      LIGHT_THEMES.has(state.settings.custom_themes[themeId].base));
-  _monaco.editor.setTheme(isLight ? 'lb-theme-light' : 'lb-theme');
+  _monaco.editor.setTheme(isGlassTheme() ? 'lb-theme-glass' : isLight ? 'lb-theme-light' : 'lb-theme');
 }
 
 async function initMonacoEditors() {
   _monaco = await initMonaco();
   registerLBTheme(_monaco);
+  registerGlassTheme(_monaco);
+  updateMonacoTheme(state.settings.theme);
 
   const commonOpts = {
     language: 'plaintext',
-    theme: 'lb-theme',
     minimap: { enabled: false },
     lineNumbers: 'on',
     wordWrap: (state.settings && state.settings.word_wrap) ? 'on' : 'off',
@@ -263,22 +246,12 @@ function updateModifiedLineDecorations() {
 
 const CYRILLIC_RE = /[\u0400-\u04FF]/;
 
-// Get writable data dir and read-only resources dir from main process
-let DATA_DIR, RESOURCES_DIR;
-try {
-  ({ dataDir: DATA_DIR, resourcesDir: RESOURCES_DIR } = ipcRenderer.sendSync('app:get-paths'));
-} catch (e) {
-  console.error('Failed to get paths from main process:', e);
-  DATA_DIR = '.';
-  RESOURCES_DIR = '.';
-}
+const DATA_DIR = host.env.dataDir;
 
 const SESSIONS_FILE = nodePath.join(DATA_DIR, 'editor_sessions.json');
 const SESSIONS_BAK = nodePath.join(DATA_DIR, 'editor_sessions.bak.json');
 const SETTINGS_FILE = nodePath.join(DATA_DIR, 'editor_settings.json');
 const GLOSSARY_FILE = nodePath.join(DATA_DIR, 'editor_glossary.json');
-const DICT_AFF = nodePath.join(RESOURCES_DIR, 'dicts', 'uk_UA.aff');
-const DICT_DIC = nodePath.join(RESOURCES_DIR, 'dicts', 'uk_UA.dic');
 const RECOVERY_FILE = nodePath.join(DATA_DIR, 'editor_recovery.json');
 const ERROR_LOG_FILE = nodePath.join(DATA_DIR, 'editor_errors.log');
 
@@ -303,4 +276,4 @@ function logError(context, err) {
     // Data dir unwritable — stop trying so we don't burn IO on every catch.
     _errorLogFailed = true;
   }
-}
+}

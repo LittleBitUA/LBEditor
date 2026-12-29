@@ -2,6 +2,8 @@
 
 async function applyChanges() {
   if (state.currentIndex < 0 || state.currentIndex >= state.entries.length) return;
+  // Правки таблиці вже в записі; у прихованому редакторі — чужий текст
+  if (_ssViewActive) { _ssCommitEdit(); return; }
   const entry = state.entries[state.currentIndex];
 
   // Schema view write-back
@@ -21,7 +23,10 @@ async function applyChanges() {
         ? '\n\nSRT: кількість блоків не збігається з кількістю субтитрів. ' +
           'Порожні рядки розділяють субтитри — не додавайте й не видаляйте їх ' +
           '(рядки всередині блоку змінювати можна).'
-        : '';
+        : getFileSchema(entry)?.customSchemaIdx != null
+          ? '\n\nСхоже, змінилася кількість рядків, і незрозуміло, до якого значення належать нові. ' +
+            'Поверніть кількість рядків або додавайте їх по одному й застосовуйте після кожного.'
+          : '';
       await showInfo('Помилка схеми',
         'Не вдалося застосувати зміни у режимі схеми.' + srtHint + '\n\n' +
         'Ваші правки збережено в редакторі. Спробуйте:\n' +
@@ -181,6 +186,7 @@ function restoreDiscardedChanges(idx) {
 function silentApply() {
   if (state.currentIndex < 0 || state.currentIndex >= state.entries.length) return;
   if (!_monacoReady) return;
+  if (_ssViewActive) { _ssCommitEdit(); return; }
   const entry = state.entries[state.currentIndex];
 
   if (_schemaViewCurrentlyUsed) {
@@ -322,7 +328,7 @@ function _applyProgress(transE, totalE, transL, totalL, editedFiles, editedLines
   const pct = tTotal > 0 ? (tVal / tTotal * 100) : 0;
   const pctE = totalE > 0 ? (transE / totalE * 100) : 0;
   dom.progBar.style.width = pct.toFixed(1) + '%';
-  dom.progPct.textContent = pct.toFixed(1) + '%';
+  setMetric(dom.progPct, pct);
   dom.progEntries.textContent = `${transE}/${totalE} (${pctE.toFixed(0)}%)`;
   dom.progLines.textContent = `${tVal}/${tTotal}`;
 
@@ -346,7 +352,7 @@ function _applyProgress(transE, totalE, transL, totalL, editedFiles, editedLines
   const editTotal = useWords ? totalW : totalL;
   const editPct = editTotal > 0 ? (editVal / editTotal * 100) : 0;
   dom.progEditBar.style.width = editPct.toFixed(1) + '%';
-  dom.progEditPct.textContent = editPct.toFixed(1) + '%';
+  setMetric(dom.progEditPct, editPct);
   dom.progEditFiles.textContent = `зредаговано ${editedFiles} із ${totalE}`;
   dom.progEditLines.textContent = `${editVal}/${editTotal} ${unit}`;
 
@@ -366,11 +372,11 @@ let _progressDebounce = null;
 function updateProgress() {
   if (!state.entries.length) {
     dom.progBar.style.width = '0%';
-    dom.progPct.textContent = '0%';
+    setMetric(dom.progPct, 0);
     dom.progEntries.textContent = '\u2014';
     dom.progLines.textContent = '\u2014';
     dom.progEditBar.style.width = '0%';
-    dom.progEditPct.textContent = '0%';
+    setMetric(dom.progEditPct, 0);
     dom.progEditFiles.textContent = '\u2014';
     dom.progEditLines.textContent = '\u2014';
     return;
@@ -378,25 +384,8 @@ function updateProgress() {
   if (_progressDebounce) clearTimeout(_progressDebounce);
   _progressDebounce = setTimeout(() => {
     _progressDebounce = null;
-    if (_analysisWorker) {
-      sendToAnalysisWorker({
-        type: 'calc-progress',
-        entries: serializeEntries(state.entries),
-        codeWords: [..._codeWordsSet],
-      }).then(r => {
-          // Worker doesn't know about tags — calc editing stats from sync
-          // Worker doesn't know about tags/words — calc from sync
-          const s = calcProgressSync();
-          _applyProgress(s.transE, s.totalE, s.transL, s.totalL, s.editedFiles, s.editedLines, s.transW, s.totalW, s.editedWords);
-        })
-        .catch(() => {
-          const r = calcProgressSync();
-          _applyProgress(r.transE, r.totalE, r.transL, r.totalL, r.editedFiles, r.editedLines, r.transW, r.totalW, r.editedWords);
-        });
-    } else {
-      const r = calcProgressSync();
-      _applyProgress(r.transE, r.totalE, r.transL, r.totalL, r.editedFiles, r.editedLines, r.transW, r.totalW, r.editedWords);
-    }
+    const r = calcProgressSync();
+    _applyProgress(r.transE, r.totalE, r.transL, r.totalL, r.editedFiles, r.editedLines, r.transW, r.totalW, r.editedWords);
   }, 50);
 }
 
@@ -417,4 +406,4 @@ function logVersion(filePath) {
     lines.push(`Змінені записи (${changed.length}):`);
     for (const e of changed.slice(0, 50)) lines.push(`  [${e.index + 1}] ${e.file}`);
     if (changed.length > 50) lines.push(`  ... та ще ${changed.length - 50}`);
-  } else {
+  } else {

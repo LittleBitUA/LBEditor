@@ -109,3 +109,47 @@ test('Shift range treats the same name at different depths as different fields',
   const paths = ['a.text', 'b.c.text'];
   assert.deepEqual(p.shiftRangeIndexes(paths, 0, 1), [0, 1]);
 });
+
+const LISTS = { name: 'x', text: ['PLAY', 'JOUER', 'GRAJ'], rows: [{ t: 'a', n: ['p', 'q'] }, { t: 'b', n: ['r', 's'] }], 'menu.start': 'Go' };
+
+test('індекс вибирає один елемент списку', () => {
+  assert.deepEqual(p.extractByPath(LISTS, 'text.1'), ['JOUER']);
+  assert.deepEqual(p.extractByPath(LISTS, 'rows.1.t'), ['b']);
+  assert.deepEqual(p.extractByPath(LISTS, 'rows.*.n.0'), ['p', 'r']);
+  assert.deepEqual(p.extractByPath(LISTS, 'text.9'), []);
+  assert.deepEqual(p.collectWritableSlots(LISTS, 'rows.*.n').map(s => s.path.join('/')), ['rows/0/n/0', 'rows/0/n/1', 'rows/1/n/0', 'rows/1/n/1']);
+});
+
+test('ключ із крапкою', () => assert.deepEqual(p.extractByPath(LISTS, 'menu.start'), ['Go']));
+
+test('вибір: список цілком і поелементно', () => {
+  const s = p.createSelection(LISTS, ['text']);
+  assert.equal(s.state('text.2'), 'all');
+  s.set('text.1', false);
+  assert.deepEqual(s.list(), ['text.0', 'text.2']);
+  assert.equal(s.state('text'), 'some');
+  s.set('text.1', true);
+  assert.deepEqual(s.list(), ['text']);
+  s.set('text', false);
+  assert.deepEqual(s.list(), []);
+  s.set('text.2', true); s.set('text.0', true); s.set('name', true);
+  assert.deepEqual(s.list(), ['name', 'text.0', 'text.2']);
+  assert.ok(s.hasInside('text', true) && !s.hasInside('rows', true));
+  s.set('text', true);
+  assert.deepEqual(s.list(), ['name', 'text']);
+});
+
+test('вибір усередині списку об’єктів', () => {
+  const s = p.createSelection(LISTS, ['rows.*.n', 'gone.x', 'menu.start']);
+  s.set('rows.1.n.0', false);
+  assert.deepEqual(s.list(), ['rows.0.n', 'rows.1.n.1', 'menu.start']);
+  assert.equal(s.state('rows.*.n'), 'some');
+  assert.equal(s.state('rows.0.n'), 'all');
+  s.set('rows.1.n.0', true);
+  assert.deepEqual(s.list(), ['rows.*.n', 'menu.start']);
+});
+
+test('числовий ключ об’єкта не плутається з індексом', () => {
+  const s = p.createSelection({ text: 'a', 'text.1': 'b' }, ['text']);
+  assert.equal(s.state('text.1'), 'none');
+});

@@ -2,90 +2,86 @@ name: Build & Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    tags: ['v*']
+    branches: [rust-tauri] # лише збірка й перевірка, без релізу
 
 permissions:
   contents: write
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install
+        with: { node-version: '22' }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf
+      - run: npm ci && npm run build:ui
       - run: npm test
+      - run: npm run test:parity
 
-  build-windows:
+  build:
     needs: test
-    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, bundles: nsis }
+          - { os: ubuntu-22.04, bundles: appimage }
+          - { os: macos-latest, bundles: dmg, args: '--target universal-apple-darwin' }
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install
-      - run: node build.js
-      - run: npx electron-builder --win --publish never
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dist-win
-          path: |
-            dist/LB Editor.exe
-            dist/LB Editor-Setup.exe
-
-  build-linux:
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install
-      - run: node build.js
-      - run: npx electron-builder --linux --publish never
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dist-linux
-          path: dist/LB-linux.AppImage
-
-  build-macos:
-    needs: test
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Generate macOS icon
+        with: { node-version: '22' }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf
+      - if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - run: npm ci
+      - run: npx tauri build --bundles ${{ matrix.bundles }} ${{ matrix.args }}
+      # Сценарій у справжньому вікні
+      - if: runner.os == 'Windows'
+        run: npm run test:e2e
+      # Портативний .exe має запускатися сам, без жодних файлів поруч
+      - if: runner.os == 'Windows'
+        shell: pwsh
         run: |
-          mkdir -p build/icon.iconset
-          sips -z 16   16   build/icon.png --out build/icon.iconset/icon_16x16.png
-          sips -z 32   32   build/icon.png --out build/icon.iconset/icon_32x32.png
-          sips -z 64   64   build/icon.png --out build/icon.iconset/icon_32x32@2x.png
-          sips -z 128  128  build/icon.png --out build/icon.iconset/icon_128x128.png
-          sips -z 256  256  build/icon.png --out build/icon.iconset/icon_256x256.png
-          sips -z 512  512  build/icon.png --out build/icon.iconset/icon_512x512.png
-          sips -z 1024 1024 build/icon.png --out build/icon.iconset/icon_512x512@2x.png
-          iconutil -c icns build/icon.iconset -o build/icon.icns
-      - run: npm install
-      - run: node build.js
-      - run: npx electron-builder --mac --publish never
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
+          $dir = New-Item -ItemType Directory "$env:RUNNER_TEMP/portable"
+          Copy-Item src-tauri/target/release/lb-editor.exe "$dir/LB Editor.exe"
+          $app = Start-Process "$dir/LB Editor.exe" -PassThru
+          Start-Sleep 12
+          Get-ChildItem $dir
+          if ($app.HasExited) { throw "програма закрилася, код $($app.ExitCode)" }
+          if (-not (Test-Path "$dir/editor_glossary.json")) { throw 'дані не поруч із програмою' }
+          if (Test-Path "$dir/editor_errors.log") { Get-Content "$dir/editor_errors.log"; throw 'є помилки в журналі' }
+          Stop-Process $app
+      # Назви файлів сталі: за ними версії 1.x знаходять оновлення
+      - shell: bash
+        run: |
+          mkdir out
+          T=src-tauri/target
+          case "$RUNNER_OS" in
+            Windows)
+              cp $T/release/lb-editor.exe "out/LB.Editor.exe"
+              cp $T/release/bundle/nsis/*.exe "out/LB.Editor-Setup.exe" ;;
+            Linux) cp $T/release/bundle/appimage/*.AppImage out/LB-linux.AppImage ;;
+            macOS) cp $T/universal-apple-darwin/release/bundle/dmg/*.dmg out/LB-mac.dmg ;;
+          esac
       - uses: actions/upload-artifact@v4
         with:
-          name: dist-mac
-          path: dist/LB-mac.dmg
+          name: dist-${{ runner.os }}
+          path: out/*
 
   release:
-    needs: [build-windows, build-linux, build-macos]
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -93,6 +89,5 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: artifacts/*
-          draft: false
-          prerelease: false
-          generate_release_notes: true
+          body_path: RELEASE_NOTES.md
+          fail_on_unmatched_files: true

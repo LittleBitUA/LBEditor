@@ -1,0 +1,38 @@
+/* ─── Власний заголовок вікна (Windows) ───
+   Вище за діалоги: вікно має рухатися й закриватися завжди. */
+
+.custom-frame body { display: flex; flex-direction: column; }
+.custom-frame #app { flex: 1; height: auto; min-height: 0; padding-top: 2px; }
+.custom-frame .modal { max-height: calc(100vh - 90px); }
+
+#titlebar {
+  position: relative;
+  z-index: 100001;
+  flex: 0 0 38px;
+  display: flex;
+  align-items: center;
+  padding-left: 14px;
+  color: var(--text-secondary);
+}
+.titlebar-mark { flex-shrink: 0; margin-right: 12px; color: var(--text-primary); pointer-events: none; }
+#titlebar nav { display: flex; gap: 1px; }
+#titlebar button { border: 0; background: none; box-shadow: none; color: inherit; transition: background 0.15s, color 0.15s; }
+#titlebar nav button { padding: 5px 10px; border-radius: 8px; font-size: 12.5px; }
+#titlebar nav button:hover, #titlebar nav button[aria-expanded="true"] { background: var(--bg-glass-active); color: var(--text-primary); }
+#titlebar.inactive nav, #titlebar.inactive .titlebar-window { opacity: 0.55; }
+
+.titlebar-window { display: flex; align-self: stretch; margin-left: auto; }
+#titlebar .titlebar-window button { width: 46px; height: 100%; padding: 0; border-radius: 0; display: grid; place-items: center; transform: none; }
+#titlebar .titlebar-window button:hover { background: var(--bg-glass-active); color: var(--text-primary); }
+#titlebar .titlebar-window button[data-act="close"]:hover { background: #c94f3d; color: #fff; }
+
+.app-menu { z-index: 100002; min-width: 230px; max-width: 460px; max-height: calc(100vh - 60px); overflow-y: auto; }
+.app-menu .ctx-item { padding: 7px 12px; }
+.app-menu .ctx-item:hover { background: none; }
+.app-menu .ctx-item.app-menu-active { background: var(--bg-glass-active); color: var(--text-primary); }
+.app-menu-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-menu-keys { margin-left: 26px; font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+.app-menu-disabled { opacity: 0.45; pointer-events: none; }
+
+[data-theme="glass"] .app-menu .ctx-item { padding-left: 12px; }
+[data-theme="glass"] .app-menu .ctx-item.app-menu-active { background: rgba(255, 195, 166, 0.16); }

@@ -101,6 +101,7 @@ function buildSearchRegex(text, wholeWords, useRegex, caseSensitive) {
   if (useRegex) {
     // User provides raw regex pattern
     let pattern = text;
+    flags += 'm'; // ^ і $ — межі рядка, як у редакторах коду
     if (wholeWords) pattern = `\\b(?:${pattern})\\b`;
     return new RegExp(pattern, flags);
   }
@@ -181,38 +182,6 @@ function renderFreqResults(results, minCount, caseSensitive, wholeLine) {
   }
 }
 
-function scanFrequentWordsSync(minCount, caseSensitive, wholeLine) {
-  const freq = new Map();
-  for (const entry of state.entries) {
-    const textStr = Array.isArray(entry.text) ? entry.text.join('\n') : entry.text;
-    if (wholeLine) {
-      for (const line of textStr.split('\n')) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-        const key = caseSensitive ? trimmed : trimmed.toLowerCase();
-        const existing = freq.get(key);
-        if (existing) existing.count++;
-        else freq.set(key, { original: trimmed, count: 1 });
-      }
-    } else {
-      const wordRe = /[A-Za-z][\w'-]*(?:\s+[A-Za-z][\w'-]*)*/g;
-      let m;
-      while ((m = wordRe.exec(textStr)) !== null) {
-        const word = m[0].trim();
-        if (word.length < 2) continue;
-        if (state.glossary[word]) continue;
-        const key = caseSensitive ? word : word.toLowerCase();
-        const existing = freq.get(key);
-        if (existing) existing.count++;
-        else freq.set(key, { original: word, count: 1 });
-      }
-    }
-  }
-  return [...freq.values()]
-    .filter(v => v.count >= minCount)
-    .sort((a, b) => b.count - a.count);
-}
-
 async function scanFrequentWords() {
   if (!state.entries.length) {
     document.getElementById('freq-result').textContent = 'Немає завантажених записів.';
@@ -223,24 +192,17 @@ async function scanFrequentWords() {
   const caseSensitive = document.getElementById('freq-case').checked;
   const wholeLine = document.getElementById('freq-whole-line').checked;
 
-  if (_analysisWorker) {
-    document.getElementById('freq-result').innerHTML =
-      '<span style="color:var(--text-muted)">Аналіз...</span>';
-    try {
-      const resp = await sendToAnalysisWorker({
-        type: 'scan-freq',
-        entries: serializeEntries(state.entries),
-        glossaryKeys: Object.keys(state.glossary),
-        minCount, caseSensitive, wholeLine,
-      });
-      renderFreqResults(resp.words, minCount, caseSensitive, wholeLine);
-    } catch (_e) {
-      const results = scanFrequentWordsSync(minCount, caseSensitive, wholeLine);
-      renderFreqResults(results, minCount, caseSensitive, wholeLine);
-    }
-  } else {
-    const results = scanFrequentWordsSync(minCount, caseSensitive, wholeLine);
-    renderFreqResults(results, minCount, caseSensitive, wholeLine);
+  const resultEl = document.getElementById('freq-result');
+  resultEl.innerHTML = '<span style="color:var(--text-muted)">Аналіз...</span>';
+  try {
+    const words = await host.call('scan_freq', {
+      texts: state.entries.map(getEntryTextString),
+      glossary: Object.keys(state.glossary),
+      minCount, caseSensitive, wholeLine,
+    });
+    renderFreqResults(words, minCount, caseSensitive, wholeLine);
+  } catch (e) {
+    resultEl.textContent = 'Помилка аналізу: ' + e.message;
   }
 }
 
@@ -253,11 +215,6 @@ function freqReplaceWord(original, translation, caseSensitive, wholeLine, rowEl)
     state.globalGlossary[original] = translation;
     saveGlossary('global');
   }
-
-  // Invalidate glossary regex cache
-  _glossaryKeysCacheStr = '';
-  _glossaryRegexMapVersion = '';
-  _glossValuesCacheLen = -1; // invalidate spell check glossary cache
 
   // 2. Replace in all entries
   let totalReplacements = 0;
@@ -334,6 +291,7 @@ function freqReplaceWord(original, translation, caseSensitive, wholeLine, rowEl)
 
     if (changed) {
       entry.dirty = true;
+      entry._invalidateCaches(); // інакше редактор покаже текст до заміни
       entriesAffected++;
     }
   }
@@ -403,62 +361,18 @@ function renderMonacoHighlight(editor) {
     return;
   }
 
-  // Worker path: send async request for glossary + spell
-  const editorId = editor === _monacoFlat ? 'flat' : (editor === _monacoText ? 'text' : 'sp');
-  if (_highlightWorker && _highlightWorkerReady) {
-    _highlightRequestId++;
-    const reqId = _highlightRequestId;
-    _pendingHighlight.set(editorId, { requestId: reqId, editor, text });
-    _highlightWorker.postMessage({
-      type: 'highlight',
-      requestId: reqId,
-      elementId: editorId,
-      text: text,
-      settings: { spellEnabled: doSpell, glossaryEnabled: doGloss },
-    });
-    return;
-  }
-
-  // Fallback: synchronous glossary only (spell check too slow for main thread)
-  const glossaryRegex = getGlossaryRegex();
-  const glossRanges = [];
-  if (glossaryRegex) {
-    glossaryRegex.lastIndex = 0;
-    let gm;
-    while ((gm = glossaryRegex.exec(text)) !== null) {
-      glossRanges.push({ start: gm.index, end: gm.index + gm[0].length, text: gm[0] });
-    }
-  }
-  applyGlossaryDecorations(editor, glossRanges);
+  // Відповіді можуть прийти не по порядку — застосовується лише остання
+  const requestId = (_highlightRequests.get(editor) || 0) + 1;
+  _highlightRequests.set(editor, requestId);
+  const version = model.getVersionId();
+  host.call('highlight', { text, spell: doSpell, gloss: doGloss }).then((r) => {
+    if (_highlightRequests.get(editor) !== requestId || model.getVersionId() !== version) return;
+    applyGlossaryDecorations(editor, r.glossRanges);
+    applySpellMarkers(editor, r.spellRanges);
+  }).catch(e => logError('highlight', e));
 }
 
-// Cached glossary regex — rebuilt only when glossary changes
-let _glossaryRegexCache = null;
-let _glossaryKeysCacheStr = '';
-
-function getGlossaryRegex() {
-  const terms = Object.keys(state.glossary);
-  const keyStr = terms.join('\x00');
-  if (_glossaryRegexCache && _glossaryKeysCacheStr === keyStr) return _glossaryRegexCache;
-
-  if (terms.length === 0) { _glossaryRegexCache = null; _glossaryKeysCacheStr = keyStr; return null; }
-  const sorted = terms.sort((a, b) => b.length - a.length);
-  const pattern = sorted.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-  // Word boundaries prevent partial matches (e.g. "hit" inside "shit")
-  _glossaryRegexCache = new RegExp('\\b(?:' + pattern + ')\\b', 'gi');
-  _glossaryKeysCacheStr = keyStr;
-  return _glossaryRegexCache;
-}
-
-function applyHighlightResult(msg) {
-  const pending = _pendingHighlight.get(msg.elementId);
-  if (!pending || pending.requestId !== msg.requestId) return;
-  _pendingHighlight.delete(msg.elementId);
-  const editor = pending.editor;
-  if (!editor || !_monaco) return;
-  applyGlossaryDecorations(editor, msg.glossRanges || []);
-  applySpellMarkers(editor, msg.spellRanges || []);
-}
+const _highlightRequests = new Map(); // editor → номер останнього запиту
 
 let _glossRangesForHover = [];
 
@@ -713,4 +627,4 @@ let _compareFirstIdx = -1;   // first entry selected for compare
 
 function showEntryContextMenu(e, entryIndex) {
   e.preventDefault();
-  _ctxTargetIndex = entryIndex;
+  _ctxTargetIndex = entryIndex;

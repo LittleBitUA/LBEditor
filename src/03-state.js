@@ -4,7 +4,6 @@
   backupTimer: null,
   appMode: 'other',   // 'ishin' | 'other' | 'jojo'
   txtDirPath: '',      // directory path for txt mode
-  spellChecker: null,
   spellCheckReady: false,
   powerWarningTimer: null,
   powerWarningShownThisHour: -1,   // hour when last shown (-1 = never)
@@ -173,6 +172,7 @@ function renderTabBar() {
     frag.appendChild(el);
   }
   dom.tabBar.appendChild(frag);
+  glideActiveTab();
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -213,17 +213,7 @@ function cacheDom() {
 }
 
 // ═══════════════════════════════════════════════════════════
-//  Spell checker (nspell)
+//  Dialog guard
 // ═══════════════════════════════════════════════════════════
 
 let _dialogBusy = false;
-
-let _dictMtimeCache = '';
-
-async function initSpellCheckerFallback() {
-  try {
-    if (!fs.existsSync(DICT_AFF) || !fs.existsSync(DICT_DIC)) {
-      console.warn('Spell check dictionaries not found');
-      return;
-    }
-    const affMtime = fs.statSync(DICT_AFF).mtimeMs;

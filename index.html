@@ -1,18 +1,19 @@
 <!DOCTYPE html>
-<html style="background:#0e0e10">
+<html style="background:#101011">
 <head>
   <meta charset="UTF-8">
   <title>LB</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="lb-mark" viewBox="0 97 391 199"><path d="M376.678 98C383.832 98 389.632 103.01 389.632 109.189V176.328C389.632 182.315 384.189 187.203 377.345 187.503L376.678 187.518H298.953C291.799 187.517 286 182.508 286 176.328C286 170.148 291.799 165.138 298.953 165.138H345.401L295.159 121.738C290.1 117.368 290.1 110.283 295.159 105.913C300.218 101.543 308.421 101.543 313.479 105.913L363.724 149.314V109.189C363.724 103.01 369.523 98 376.678 98Z" fill="#A8CF96"/><path d="M376.975 205.482C384.129 205.482 389.929 210.492 389.929 216.672C389.929 222.852 384.129 227.862 376.975 227.862H330.525L380.769 271.264C385.827 275.634 385.827 282.718 380.769 287.088C375.71 291.458 367.508 291.458 362.449 287.088L312.204 243.686V283.811C312.204 289.99 306.404 295 299.25 295C292.096 295 286.297 289.99 286.297 283.811V216.672C286.297 210.492 292.096 205.483 299.25 205.482H376.975Z" fill="#FFA47A"/><path d="M6.88892 284.689C3.08427 284.689 0 281.604 0 277.8V117.977C0 114.172 3.08427 111.088 6.88892 111.088H25.8472C29.6519 111.088 32.7361 114.172 32.7361 117.977V248.04C32.7361 251.844 35.8204 254.928 39.6251 254.928H105.208C109.012 254.928 112.096 258.013 112.096 261.817V277.8C112.096 281.604 109.012 284.689 105.208 284.689H6.88892Z" fill="currentColor"/><path d="M125.931 284.689C122.127 284.689 119.042 281.604 119.042 277.8V262.809C119.042 259.005 122.127 255.92 125.931 255.92H134.97C138.774 255.92 141.859 252.836 141.859 249.032V146.745C141.859 142.94 138.774 139.856 134.97 139.856H125.931C122.127 139.856 119.042 136.772 119.042 132.967V117.977C119.042 114.172 122.127 111.088 125.931 111.088H208.323C218.904 111.088 228.08 112.907 235.851 116.544C243.787 120.016 249.904 125.059 254.203 131.672C258.667 138.12 260.899 145.891 260.899 154.984V157.464C260.899 165.4 259.411 171.931 256.435 177.056C253.459 182.016 249.904 185.901 245.771 188.712C242.545 190.863 239.429 192.522 236.421 193.689C235.209 194.159 234.363 195.299 234.363 196.6C234.363 197.946 235.269 199.114 236.537 199.567C239.566 200.651 242.81 202.324 246.267 204.584C250.566 207.23 254.203 211.115 257.179 216.24C260.32 221.366 261.891 228.062 261.891 236.328V238.808C261.891 248.398 259.659 256.664 255.195 263.609C250.731 270.387 244.531 275.595 236.595 279.233C228.824 282.87 219.731 284.689 209.315 284.689H125.931ZM174.595 248.04C174.595 251.844 177.679 254.928 181.484 254.928H205.347C212.456 254.928 218.16 253.192 222.459 249.72C226.923 246.248 229.155 241.288 229.155 234.84V232.36C229.155 225.912 227.006 220.952 222.707 217.48C218.408 214.008 212.622 212.272 205.347 212.272H181.484C177.679 212.272 174.595 215.357 174.595 219.161V248.04ZM174.595 175.623C174.595 179.428 177.679 182.512 181.484 182.512H204.851C211.63 182.512 217.168 180.776 221.467 177.304C225.931 173.832 228.163 169.037 228.163 162.92V160.44C228.163 154.157 226.014 149.363 221.715 146.056C217.416 142.584 211.795 140.848 204.851 140.848H181.484C177.679 140.848 174.595 143.932 174.595 147.737V175.623Z" fill="currentColor"/></symbol></svg>
 
   <!-- ═══ LOADING SCREEN (outside #app to avoid padding offset) ═══ -->
   <div id="loading-screen" class="loading-screen">
     <div class="loading-bg-glow"></div>
     <div class="loading-content">
       <div class="loading-logo-wrap">
-        <span class="loading-logo-l">L</span><span class="loading-logo-b">B</span>
+        <img src="assets/logo.webp" width="300" alt="LB">
       </div>
       <div class="loading-line"></div>
       <div class="loading-subtitle">Localization Editor</div>
@@ -31,6 +32,7 @@
 
         <header class="welcome-mast">
           <div>
+            <img class="welcome-logo" id="welcome-logo" src="assets/logo.webp" alt="">
             <h1 class="welcome-title">LB<span class="wm-editor"> Editor</span></h1>
             <p class="welcome-subtitle">редактор локалізацій</p>
           </div>
@@ -95,7 +97,7 @@
       <!-- ═══ LEFT PANEL ═══ -->
       <div id="left-panel">
         <div class="search-box">
-          <span class="search-icon">&#x2315;</span>
+          <span class="search-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>
           <input type="text" id="search-input" placeholder="Фільтр записів...">
           <span id="search-match-nav" class="search-match-nav hidden">
             <span class="search-match-label">0 / 0</span>
@@ -132,6 +134,7 @@
         <!-- Header: what you're working on and how far along it is. Both used
              to be hard to read — the name buried in a dot-separated strip, the
              progress squeezed into the bottom-left corner. -->
+        <div class="editor-top">
         <div class="editor-header">
           <span class="meta-file" id="meta-file">&mdash;</span>
           <span id="meta-dirty"></span>
@@ -155,32 +158,37 @@
             <span class="hdr-progress-rest hdr-hide-narrow" id="prog-edit-lines">&mdash;</span>
           </div>
 
-          <button class="schema-btn" id="schema-btn" title="Схема підрахунку"></button>
+          <button class="schema-btn" id="schema-btn" title="Схема підрахунку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button>
           <span class="meta-shortcut-hint" id="meta-hint"></span>
         </div>
 
         <div class="editor-toolbar" id="editor-toolbar">
-          <button class="tb-btn tb-icon-save" id="tb-save" title="Зберегти (Ctrl+S)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg></button>
-          <button class="tb-btn tb-icon-save-as" id="tb-save-as" title="Зберегти як... (Ctrl+Shift+S)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6"/><path d="M7 3v5h8"/><path d="M20.5 14.5l-6 6H12v-2.5l6-6z"/></svg></button>
+          <button class="tb-btn tb-icon-save" id="tb-save" title="Зберегти (Ctrl+S)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h10.5l5 5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z"/><path d="M8 3.5v5h6.5v-5"/><path class="hi" d="M7.5 20.500v-6.500h9v6.500"/></svg></button>
+          <button class="tb-btn tb-icon-save-as" id="tb-save-as" title="Зберегти як... (Ctrl+Shift+S)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.500 11V8.500l-5-5H5A1.500 1.500 0 0 0 3.500 5v14A1.500 1.500 0 0 0 5 20.500h5"/><path d="M8 3.500v5h6.500v-5"/><path class="hi" d="M13.500 20.500l.6-2.700 5-5a1.480 1.480 0 0 1 2.100 2.100l-5 5z"/></svg></button>
           <span class="tb-sep"></span>
-          <button class="tb-btn tb-icon-find" id="tb-find" title="Знайти (Ctrl+F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
-          <button class="tb-btn tb-icon-replace" id="tb-replace" title="Замінити (Ctrl+H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h11a4 4 0 0 1 0 8H9"/><path d="M7 4L4 7l3 3"/><path d="M12 18l-3-3 3-3"/></svg></button>
+          <button class="tb-btn tb-icon-find" id="tb-find" title="Знайти (Ctrl+F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path class="hi" d="M20.500 20.500l-5.300-5.300"/><path d="M7.800 9.300h5.400M7.800 12h3.400"/></svg></button>
+          <button class="tb-btn tb-icon-replace" id="tb-replace" title="Замінити (Ctrl+H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect class="hf" x="13" y="13" width="8" height="8" rx="2"/><rect class="hi" x="13" y="13" width="8" height="8" rx="2"/><path d="M14.500 5H17a2 2 0 0 1 2 2v2.500M16.700 7.600L19 9.900l2.300-2.300M9.500 19H7a2 2 0 0 1-2-2v-2.500M7.300 16.400L5 14.100l-2.300 2.300"/></svg></button>
           <span class="tb-sep"></span>
-          <button class="tb-btn tb-icon-wrap" id="tb-wrap" title="Автоперенос тексту (Ctrl+Shift+W)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h13a3 3 0 0 1 0 6h-4"/><path d="M11 15l-2 3 2 3"/><path d="M4 18h3"/></svg></button>
+          <button class="tb-btn tb-icon-wrap" id="tb-wrap" title="Автоперенос тексту (Ctrl+Shift+W)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 5.500h17M3.500 18.500h5"/><path class="hi" d="M3.500 12h13.750a3.250 3.250 0 0 1 0 6.500H13M15.300 16l-2.500 2.500 2.500 2.500"/></svg></button>
           <span class="tb-sep"></span>
-          <button class="tb-btn tb-icon-migrate" id="tb-migrate" title="Перенесення"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13"/><path d="M14 5l3 3-3 3"/><path d="M20 16H7"/><path d="M10 13l-3 3 3 3"/></svg></button>
+          <button class="tb-btn tb-icon-migrate" id="tb-migrate" title="Перенесення"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.500 20.500h-5A1.500 1.500 0 0 1 4 19V5a1.500 1.500 0 0 1 1.500-1.500H10l4 4V9"/><path d="M10 3.500V7.500h4"/><path class="hi" d="M10 15h10.500M17 11.500l3.500 3.500-3.500 3.500"/></svg></button>
           <span class="tb-sep"></span>
-          <button class="tb-btn tb-icon-show-all" id="tb-show-all" title="Показати всі символи"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4v14"/><path d="M18 4v14"/><path d="M14 4h-3.5a3.5 3.5 0 0 0 0 7H14"/></svg></button>
+          <button class="tb-btn tb-icon-show-all" id="tb-show-all" title="Показати всі символи"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.500 20V4M17 20V4M19.500 4H10a4.500 4.500 0 0 0 0 9h2.500"/><circle class="hi" cx="5" cy="19" r=".6"/><circle class="hi" cx="8.500" cy="19" r=".6"/></svg></button>
           <span class="tb-sep"></span>
-          <button class="tb-btn tb-icon-undo" id="tb-undo" title="Скасувати (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h10a5 5 0 0 1 0 10h-4"/><path d="M8 6l-4 4 4 4"/></svg></button>
-          <button class="tb-btn tb-icon-redo" id="tb-redo" title="Повторити (Ctrl+Y)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10H10a5 5 0 0 0 0 10h4"/><path d="M16 6l4 4-4 4"/></svg></button>
+          <button class="tb-btn tb-icon-undo" id="tb-undo" title="Скасувати (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500h10.250a5.500 5.500 0 0 1 0 11H9"/><path class="hi" d="M8.500 5L4 9.500 8.500 14"/></svg></button>
+          <button class="tb-btn tb-icon-redo" id="tb-redo" title="Повторити (Ctrl+Y)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 9.500H9.750a5.500 5.500 0 0 0 0 11H15"/><path class="hi" d="M15.500 5L20 9.500 15.500 14"/></svg></button>
           <span class="tb-sep"></span>
-          <button class="tb-btn tb-icon-side-panel" id="tb-side-panel" title="Відкрити збоку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M13 4v16"/></svg></button>
-          <button class="tb-btn tb-icon-original" id="tb-original" title="Оригінал збоку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="8" height="15" rx="1.5"/><rect x="13.5" y="4.5" width="8" height="15" rx="1.5"/></svg></button>
-          <button class="tb-btn tb-icon-sync-scroll" id="tb-sync-scroll" title="Синхронна прокрутка з боковою панеллю" style="display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16"/><path d="M4 7l3-3 3 3"/><path d="M17 20V4"/><path d="M14 17l3 3 3-3"/></svg></button>
-          <button class="tb-btn tb-icon-table" id="tb-table-view" title="Табличний вигляд"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M3 15h18"/><path d="M9 4v16"/></svg></button>
-          <button class="tb-btn tb-icon-schema" id="tb-schema-view" title="Режим схеми" style="display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H6a2 2 0 0 0-2 2v3.5L2 12l2 2.5V18a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v3.5l2 2.5-2 2.5V18a2 2 0 0 1-2 2h-2"/><path d="M12 9v6"/><path d="M9.5 9h5"/></svg></button>
-          <button class="tb-btn tb-icon-preview" id="tb-schema-preview" title="Показати, що саме зміниться у файлі" style="display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <button class="tb-btn tb-icon-side-panel" id="tb-side-panel" title="Відкрити збоку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="hf" x="14" y="4" width="7" height="16"/><rect x="3" y="4" width="18" height="16" rx="3"/><path class="hi" d="M14 4v16"/><path d="M6.500 8.500h4M6.500 12h4M6.500 15.500h2.500"/></svg></button>
+          <button class="tb-btn tb-icon-original" id="tb-original" title="Оригінал збоку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.500" y="4" width="19" height="16" rx="3"/><path d="M12 4v16"/><text x="7.300" y="15.400">A</text><text class="hi" x="16.700" y="15.400">Ї</text></svg></button>
+          <button class="tb-btn tb-icon-sync-scroll" id="tb-sync-scroll" title="Синхронна прокрутка з боковою панеллю" style="display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20V4M3.500 7.500L7 4l3.500 3.500"/><path class="hi" d="M17 4v16M13.500 16.500L17 20l3.500-3.500"/></svg></button>
+          <button class="tb-btn tb-icon-table" id="tb-table-view" title="Табличний вигляд"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="hf" x="3" y="4" width="18" height="5.500"/><rect x="3" y="4" width="18" height="16" rx="3"/><path class="hi" d="M3 9.500h18"/><path d="M3 14.750h18M10 9.500V20"/></svg></button>
+          <button class="tb-btn tb-icon-schema" id="tb-schema-view" title="Режим схеми" style="display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.500 4H7.500a2.500 2.500 0 0 0-2.500 2.500v3L3 12l2 2.500v3A2.500 2.500 0 0 0 7.500 20h1M15.500 4h1A2.500 2.500 0 0 1 19 6.500v3l2 2.500-2 2.500v3a2.500 2.500 0 0 1-2.500 2.500h-1"/><path class="hi" d="M9 12h.01M12 12h.01M15 12h.01"/></svg></button>
+          <button class="tb-btn tb-icon-preview" id="tb-schema-preview" title="Показати, що саме зміниться у файлі" style="display:none;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle class="hi" cx="12" cy="12" r="2.800"/></svg></button>
+          <span class="tb-sep"></span>
+          <button class="tb-btn" id="tb-glossary" title="Словник (Ctrl+G)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.500C10 4.800 7 4.300 3.500 4.500v13.500c3.500-.2 6.500.3 8.500 2 2-1.700 5-2.200 8.500-2V4.500C17 4.300 14 4.800 12 6.500z"/><path class="hi" d="M12 6.500V20"/></svg></button>
+          <button class="tb-btn tb-wide" id="tb-analyze" title="Скласти словник із вашого перекладу"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5.500C9.300 4.500 6.700 4.300 3.500 4.500v13.500c3.500-.2 6.500.3 8.500 2 2-1.700 5-2.200 8.500-2v-4M12 20v-8"/><path class="hi" d="M17 2.500c.5 3 1.500 4 4.500 4.500-3 .5-4 1.500-4.500 4.500-.5-3-1.500-4-4.500-4.500 3-.5 4-1.500 4.500-4.500z"/></svg>Проаналізувати переклад</button>
+        </div>
+
         </div>
 
         <div id="tab-bar"></div>
@@ -205,22 +213,42 @@
                 <div class="ss-toolbar-right">
                   <span class="ss-toolbar-badge" id="ss-encoding-badge">UTF-8</span>
                   <span class="ss-toolbar-badge" id="ss-delim-badge">COMMA</span>
-                  <label class="ss-header-toggle">
+                  <label class="ss-header-toggle" title="Перший рядок — назви стовпців">
                     <input type="checkbox" id="ss-header-check" />
-                    <span>Header</span>
+                    <span>Заголовок</span>
                   </label>
+                  <label class="ss-header-toggle" title="Заголовок лишається видимим під час прокручування">
+                    <input type="checkbox" id="ss-pin-check" />
+                    <span>Закріпити</span>
+                  </label>
+                  <label class="ss-header-toggle" title="Скільки рядків тексту показувати в комірці">
+                    <span>Висота</span>
+                    <select id="ss-row-lines">
+                      <option value="1">1 рядок</option>
+                      <option value="2">2 рядки</option>
+                      <option value="3">3 рядки</option>
+                      <option value="5">5 рядків</option>
+                    </select>
+                  </label>
+                  <button class="btn-sm btn-secondary" id="ss-cols-btn" title="Показати або приховати стовпці">Стовпці</button>
+                  <button class="btn-sm btn-secondary" id="ss-cell-toggle" title="Панель з повним текстом комірки">Комірка</button>
                 </div>
               </div>
-              <div class="ss-scroll">
+              <div class="ss-scroll" tabindex="0">
                 <table class="ss-table" id="ss-table">
                   <thead id="ss-thead"></thead>
                   <tbody id="ss-tbody"></tbody>
                 </table>
               </div>
+              <div class="ss-cell-pane" id="ss-cell">
+                <div class="ss-cell-grip" id="ss-cell-grip"></div>
+                <div class="ss-cell-head"><span id="ss-cell-where"></span><span id="ss-cell-size"></span></div>
+                <textarea id="ss-cell-text" spellcheck="false" disabled title="Ctrl+Enter — наступний рядок, Esc — повернути як було"></textarea>
+              </div>
               <div id="ss-sheet-tabs-bar" class="ss-sheet-tabs-bar" style="display:none;"></div>
               <div class="ss-statusbar" id="ss-statusbar">
-                <span id="ss-status-selection">Selection: —</span>
-                <span id="ss-status-rows"></span>
+                <span id="ss-status-rows" title="Рядків × стовпців"></span>
+                <label class="ss-count">Рахувати <select id="ss-count"></select> <b id="ss-count-result"></b></label>
               </div>
             </div>
 
@@ -341,6 +369,7 @@
         <!-- Tab: Вигляд -->
         <div class="tab-content active" data-tab="look">
           <select id="set-theme" class="hidden">
+            <option value="glass">Скло</option>
             <option value="dark">Темна</option>
             <option value="light">Світла</option>
             <option value="blue-night">Синя ніч</option>
@@ -567,6 +596,7 @@
               <button class="theme-editor-back" id="theme-editor-back">&larr;</button>
               <input type="text" id="theme-editor-name" placeholder="Назва теми..." maxlength="40">
               <select id="theme-editor-base">
+                <option value="glass">Скло</option>
                 <option value="dark">Темна</option>
                 <option value="light">Світла</option>
                 <option value="blue-night">Синя ніч</option>
@@ -616,7 +646,7 @@
           <button id="gloss-export" style="padding:4px 10px;font-size:12px;white-space:nowrap;" title="Експортувати словник у JSON">Експорт...</button>
         </div>
         <div class="search-box" style="margin-bottom:10px;">
-          <span class="search-icon">&#x2315;</span>
+          <span class="search-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span>
           <input type="text" id="gloss-search" placeholder="Пошук у словнику...">
         </div>
         <div id="gloss-table-container">
@@ -630,12 +660,50 @@
         <div class="gloss-btn-row">
           <button id="gloss-add">+ Додати</button>
           <button id="gloss-delete">Видалити</button>
+          <button id="gloss-analyze" title="Скласти словник із вашого перекладу">Проаналізувати переклад</button>
           <span id="gloss-count">0</span>
         </div>
       </div>
       <div class="modal-footer">
         <button class="btn-primary" id="glossary-save">Зберегти</button>
         <button id="glossary-cancel">Скасувати</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Аналіз перекладу -->
+  <div id="terms-overlay" class="modal-overlay hidden">
+    <div id="terms-modal" class="modal hidden">
+      <div class="modal-header">
+        <h3>Аналіз перекладу</h3>
+        <button class="modal-close" id="terms-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="terms-source">
+          <span>Оригінал:</span><span id="terms-path"></span>
+          <button class="btn" id="terms-pick">Вказати оригінал…</button>
+          <button class="btn-primary" id="terms-run">Проаналізувати</button>
+        </div>
+        <div id="terms-message"></div>
+        <div id="terms-results" class="hidden">
+          <div class="terms-tools">
+            <div id="terms-filters" class="status-filter-row">
+              <button class="sf-btn" data-kind="all">Усі <span></span></button>
+              <button class="sf-btn" data-kind="names">Імена й назви <span></span></button>
+              <button class="sf-btn" data-kind="terms">Терміни <span></span></button>
+              <button class="sf-btn" data-kind="mixed">Різнобій <span></span></button>
+            </div>
+            <input type="text" id="terms-search" placeholder="Пошук…" spellcheck="false">
+            <button class="btn" id="terms-all">Позначити всі</button>
+          </div>
+          <div id="terms-list"></div>
+          <div id="terms-summary"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <select id="terms-dict" aria-label="Куди додати"></select>
+        <button class="btn-primary" id="terms-add">Додати до словника</button>
+        <button id="terms-cancel">Закрити</button>
       </div>
     </div>
   </div>
@@ -994,6 +1062,9 @@
               <label>Capture group:</label>
               <input type="number" id="schema-custom-group" value="1" min="0" max="9" style="width:60px">
             </div>
+            <label class="schema-custom-multi" title="Шукати в усьому тексті, а не в кожному рядку окремо. \n у виразі — перенос">
+              <input type="checkbox" id="schema-custom-multiline"> Вираз переходить через переноси рядків
+            </label>
             <div id="schema-custom-preview" class="schema-custom-preview hidden"></div>
             <div class="schema-custom-actions">
               <button class="btn-primary btn-sm" id="schema-custom-save-btn">Зберегти схему</button>
@@ -1017,6 +1088,26 @@
         <button id="schema-apply-all-btn" title="Застосувати цю схему до всіх завантажених файлів з такою ж структурою">До всіх схожих</button>
         <button id="schema-reset-btn">Скинути</button>
         <button id="schema-close-btn">Закрити</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Стовпці таблиці -->
+  <div id="ss-cols-overlay" class="modal-overlay hidden">
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-header">
+        <h3>Стовпці таблиці</h3>
+        <button class="modal-close" id="ss-cols-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="schema-hint" id="ss-cols-info"></div>
+        <input type="text" id="ss-cols-search" class="schema-search" placeholder="Пошук стовпця...">
+        <div class="ss-cols-list" id="ss-cols-list"></div>
+      </div>
+      <div class="modal-footer" style="gap:8px;">
+        <button id="ss-cols-apply" class="btn-primary">Застосувати</button>
+        <button id="ss-cols-all">Показати всі</button>
+        <button id="ss-cols-cancel">Скасувати</button>
       </div>
     </div>
   </div>
@@ -1302,6 +1393,10 @@
     </div>
   </div>
 
+  <script src="lib.js"></script>
+  <script src="xlsx.js"></script>
+  <script src="host.js"></script>
+  <script src="monaco.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

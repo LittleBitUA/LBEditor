@@ -764,7 +764,7 @@ function _isSchemaViewApplicable(entry) {
 async function toggleSchemaView() {
   if (state.currentIndex < 0 || state.currentIndex >= state.entries.length) return;
   const entry = state.entries[state.currentIndex];
-  if (!_isSchemaViewApplicable(entry) && !_schemaViewCurrentlyUsed) return;
+  if (_ssViewActive || (!_isSchemaViewApplicable(entry) && !_schemaViewCurrentlyUsed)) return;
 
   // Turning OFF schema while editor is dirty: try to propagate edits to entry.text
   // first so the full view reflects them. If the schema can't apply the edits
@@ -827,7 +827,7 @@ function updateSchemaViewButton() {
   if (!btn) return;
   const entry = (state.currentIndex >= 0 && state.currentIndex < state.entries.length)
     ? state.entries[state.currentIndex] : null;
-  const applicable = _isSchemaViewApplicable(entry);
+  const applicable = !isTableEntry(entry) && _isSchemaViewApplicable(entry); // таблиця завжди показує таблицю
   if (prevBtn) prevBtn.style.display = (applicable && _schemaViewCurrentlyUsed) ? '' : 'none';
   btn.style.display = applicable ? '' : 'none';
   btn.classList.toggle('active', _schemaViewCurrentlyUsed);
@@ -1006,6 +1006,7 @@ function updateCharCount() {
   const currentEntry = state.entries[state.currentIndex];
   const raw = _schemaViewCurrentlyUsed
     ? getActiveEditorText()
+    : _ssViewActive ? tableCountedLines(currentEntry).join('\n')
     : (getFileSchema(currentEntry)
       ? getTextLinesForEntry(currentEntry).join('\n')
       : getActiveEditorText());
@@ -1014,6 +1015,7 @@ function updateCharCount() {
   dom.metaChars.textContent = `${clean} / ${total} сим.`;
   dom.metaChars.title = `Чистих символів: ${clean} · Усього (з розміткою): ${total}`;
   if (metaWords) metaWords.textContent = `${wc} сл.`;
+  if (_ssViewActive) tableCountText(wc, clean);
   updateLongestLine(raw);
 }
 
@@ -1057,7 +1059,7 @@ function updateMeta() {
     dom.metaTextN.textContent = `рядків: ${lines.length}`;
     dom.metaSpN.textContent = '';
   } else if (state.appMode === 'other') {
-    const lines = schema ? getTextLinesForEntry(e) : e.text;
+    const lines = schema && !_ssViewActive ? getTextLinesForEntry(e) : e.text;
     dom.metaTextN.textContent = `рядків: ${lines.length}`;
     dom.metaSpN.textContent = '';
   } else {
@@ -1090,7 +1092,7 @@ function editorDirty() {
   const entry = state.entries[state.currentIndex];
 
   // Spreadsheet view: dirty is tracked via entry.dirty
-  if (_ssViewActive) return entry.dirty;
+  if (_ssViewActive) return entry.dirty || (!!_ssEditingCell && _ssEditingCell.input.value !== ((_ssRows[_ssEditingCell.row] || [])[_ssEditingCell.col] || ''));
 
   if (!_monacoReady) return false;
 
@@ -1261,4 +1263,4 @@ function findDuplicateEntries(entry) {
 }
 
 // ═══════════════════════════════════════════════════════════
-//  Apply / Revert
+//  Apply / Revert

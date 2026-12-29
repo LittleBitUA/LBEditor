@@ -24,6 +24,7 @@ function renderParseKeysSettings() {
     row.innerHTML = `
       <input type="text" class="pk-name" value="${_escHtml(k.name || '')}" placeholder="Назва" title="Назва ключа (напр. voice, narration)">
       <input type="text" class="pk-pattern" value="${_escHtml(k.pattern || '')}" placeholder="Regex-патерн" title="Regex з capture groups, напр. <voice name=&quot;([^&quot;]+)&quot;>(.+)</voice>">
+      <label class="pk-multi" title="Вираз може переходити через переноси рядків"><input type="checkbox" class="pk-multiline"${libRegex.isMultiline({ regex: k.pattern || '', multiline: k.multiline }) ? ' checked' : ''}>&#x21B5;</label>
       <input type="number" class="pk-group" value="${k.textGroup || 1}" min="1" max="20" title="Номер групи тексту">
       <input type="number" class="pk-label-group" value="${k.labelGroup || 0}" min="0" max="20" title="Номер групи мітки (0 = немає)">
       <input type="color" class="pk-color" value="${k.color || '#7b8fff'}" title="Колір рядків">
@@ -49,7 +50,8 @@ function collectParseKeysFromUI() {
     const labelGroup = parseInt(row.querySelector('.pk-label-group').value) || 0;
     const color = row.querySelector('.pk-color').value || '#7b8fff';
     if (name && pattern) {
-      keys.push({ name, pattern, textGroup, labelGroup, color });
+      const multiline = row.querySelector('.pk-multiline').checked;
+      keys.push({ name, pattern, textGroup, labelGroup, color, multiline });
     }
   }
   return keys;
@@ -62,6 +64,10 @@ function setupParseKeysSettings() {
       name: '', pattern: '', textGroup: 1, labelGroup: 0, color: '#7b8fff'
     });
     renderParseKeysSettings();
+  });
+
+  document.getElementById('parse-keys-list').addEventListener('input', (e) => {
+    if (e.target.matches('.pk-pattern') && libRegex.spansLines(e.target.value)) e.target.closest('.pk-row').querySelector('.pk-multiline').checked = true;
   });
 
   document.getElementById('parse-keys-list').addEventListener('click', (e) => {
@@ -79,77 +85,53 @@ function setupParseKeysSettings() {
 
 function parseFileWithKeys(text, keys) {
   if (!keys || keys.length === 0 || !text) return [];
-  const lines = text.split('\n');
-  const entries = [];
-  let id = 0;
-
-  // Compile regexes
   const compiled = [];
-  for (const k of keys) {
+  for (const key of keys) {
     try {
-      compiled.push({ ...k, re: new RegExp(k.pattern, 'i') });
+      new RegExp(key.pattern);
+      compiled.push({ key, rule: { regex: key.pattern, multiline: key.multiline } });
     } catch (e) {
-      console.warn(`Invalid parse key regex "${k.pattern}":`, e);
+      console.warn(`Invalid parse key regex "${key.pattern}":`, e);
     }
   }
 
-  for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
-    const line = lines[lineIdx];
-    for (const key of compiled) {
-      const m = key.re.exec(line);
-      if (!m) continue;
-      const textVal = m[key.textGroup] || '';
-      if (!textVal.trim()) continue;
-      const label = key.labelGroup > 0 ? (m[key.labelGroup] || '') : '';
+  // Рядок файлу дістається першому ключу, який на ньому збігся
+  const owner = new Map();
+  const entries = [];
+  for (const { key, rule } of compiled) {
+    for (const m of libRegex.findMatches(text, rule, 'i')) {
+      const at = libRegex.groupRange(m, key.textGroup);
+      const original = at ? text.slice(at.start, at.end) : '';
+      if (!original.trim()) continue;
+      const last = m.line + m.match[0].split('\n').length - 1;
+      let free = true;
+      for (let l = m.line; l <= last; l++) if (owner.has(l) && owner.get(l) !== key) free = false;
+      if (!free) continue;
+      for (let l = m.line; l <= last; l++) owner.set(l, key);
       entries.push({
-        id: id++,
-        keyName: key.name,
-        keyColor: key.color,
-        label: label,
-        original: textVal,
-        translation: '',
-        lineNo: lineIdx + 1,
-        lineIdx: lineIdx,
-        fullLine: line,
-        matchIndex: m.index,
-        matchFull: m[0],
-        groups: [...m],
-        textGroup: key.textGroup,
+        keyName: key.name, keyColor: key.color, label: key.labelGroup > 0 ? (m.match[key.labelGroup] || '') : '',
+        original, translation: '', lineNo: m.line + 1, ...at,
       });
-      break; // first matching key wins
     }
   }
+  entries.sort((a, b) => a.start - b.start);
+  entries.forEach((e, id) => { e.id = id; });
   return entries;
 }
 
+// Вписує переклади в текст і зсуває межі записів, тож повторний виклик нічого не псує.
 function reassembleFile(text, tableEntries) {
-  const lines = text.split('\n');
-  // Group entries by line
-  const byLine = {};
+  let out = '', cursor = 0;
   for (const e of tableEntries) {
-    if (!byLine[e.lineIdx]) byLine[e.lineIdx] = [];
-    byLine[e.lineIdx].push(e);
+    if (e.start < cursor) continue;
+    const value = (e.translation || '').trim() || text.slice(e.start, e.end);
+    out += text.slice(cursor, e.start);
+    cursor = e.end;
+    e.start = out.length;
+    out += value;
+    e.end = out.length;
   }
-  for (const lineIdx of Object.keys(byLine)) {
-    const idx = parseInt(lineIdx);
-    const entriesOnLine = byLine[lineIdx];
-    let line = lines[idx];
-    // Process entries in reverse order of matchIndex to not shift positions
-    const sorted = entriesOnLine.sort((a, b) => b.matchIndex - a.matchIndex);
-    for (const e of sorted) {
-      const tr = (e.translation || '').trim();
-      if (!tr) continue; // skip untranslated
-      // Replace the text group content within the matched region
-      const origText = e.groups[e.textGroup];
-      const groupStart = e.matchFull.indexOf(origText);
-      if (groupStart < 0) continue;
-      const absStart = e.matchIndex + groupStart;
-      const absEnd = absStart + origText.length;
-      line = line.substring(0, absStart) + tr + line.substring(absEnd);
-    }
-    lines[idx] = line;
-  }
-  return lines.join('\n');
+  return out + text.slice(cursor);
 }
 
 // ── Table view rendering ────────────────────────────────────
@@ -164,7 +146,7 @@ function showTableView() {
     return;
   }
 
-  const text = entry.text || '';
+  const text = getEntryTextString(entry);
   _tableEntries = parseFileWithKeys(text, keys);
 
   // Load saved translations from entry metadata
@@ -285,12 +267,21 @@ function applyTableTranslationsToEntry() {
   if (!entry || !entry.text) return;
 
   saveCurrentTableTranslation();
-  const newText = reassembleFile(entry.text, _tableEntries);
-  if (newText !== entry.text) {
-    entry.text = newText;
+  const oldText = getEntryTextString(entry);
+  const newText = reassembleFile(oldText, _tableEntries);
+  if (newText !== oldText) {
+    entry.text = Array.isArray(entry.text) ? newText.split('\n') : newText;
     entry.dirty = true;
-    // Update editor if needed
-    if (typeof loadEntryToEditor === 'function') loadEntryToEditor(state.currentIndex);
+    entry._invalidateCaches();
+    // Редактор під таблицею має знати новий текст, інакше потім перезапише його старим
+    loadEditor();
+    if (_tableViewActive) {
+      document.getElementById('flat-editor-container').style.display = 'none';
+      document.getElementById('split-editor-container').style.display = 'none';
+    }
+    updateVisibleEntry(entry.index);
+    updateProgress();
+    markRecoveryDirty();
   }
 }
 
@@ -371,8 +362,8 @@ function setupTableView() {
   // Copy original
   document.getElementById('tve-copy').addEventListener('click', () => {
     const text = document.getElementById('tve-original').textContent;
-    if (text && navigator.clipboard) {
-      navigator.clipboard.writeText(text);
+    if (text) {
+      host.writeClipboard(text);
     }
   });
 

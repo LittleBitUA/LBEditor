@@ -25,6 +25,9 @@
   min-width: 350px;
 }
 
+/* Шапка й панель інструментів: окремі рядки, поки тема не об'єднає їх */
+.editor-top { display: contents; }
+
 /* ─── Editor header ───
    Identity on the left, progress on the right. Both were previously hard to
    read: the file name sat inside a dot-separated strip of counters, and the
@@ -372,8 +375,8 @@
   font-style: italic;
 }
 
-.tab-item.tab-translated .tab-label { color: #4ade80; }
-.tab-item.tab-edited .tab-label { color: #fb923c; }
+.tab-item.tab-translated .tab-label { color: var(--tag-translated); }
+.tab-item.tab-edited .tab-label { color: var(--tag-edited); }
 
 .tab-label {
   overflow: hidden;

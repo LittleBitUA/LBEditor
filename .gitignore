@@ -16,3 +16,7 @@ Desktop.ini
 editor_sessions.json
 editor_sessions.bak.json
 editor_errors.log
+
+src-tauri/target/
+src-tauri/gen/
+ui-dist/

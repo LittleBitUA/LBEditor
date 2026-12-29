@@ -1,0 +1,61 @@
+/* ─── Таблиця: закріплення, висота рядків, комірка цілком ─── */
+#spreadsheet-container { --ss-head: color-mix(in srgb, var(--bg-deep) 93%, var(--text-primary)); }
+
+.ss-scroll:focus { outline: none; }
+.ss-pin .ss-table th { top: -1px; }
+.ss-table td.ss-cell-td { padding: 4px 12px; }
+#ss-spacer-top td, #ss-spacer-bottom td { height: auto; }
+.ss-table tr.ss-selected td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.ss-table tr.ss-selected td.ss-row-num { background: color-mix(in srgb, var(--accent) 16%, var(--ss-head)); color: var(--accent); }
+.ss-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-tall .ss-clip {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--ss-lines);
+  white-space: pre-wrap; overflow-wrap: anywhere; line-height: 18px; max-height: calc(var(--ss-lines) * 18px);
+}
+.ss-tall .ss-table td { vertical-align: top; }
+.ss-table td.ss-current { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.ss-table td.ss-cell-td:has(> .ss-cell) { padding: 0; }
+.ss-table .ss-cell { height: 26px; line-height: 18px; padding: 4px 12px; overflow: auto; }
+.ss-tall .ss-table .ss-cell { height: calc(var(--ss-lines) * 18px + 8px); }
+
+.ss-toolbar { flex-wrap: wrap; }
+.ss-toolbar-right { flex-wrap: wrap; flex-shrink: 1; }
+.ss-toolbar select, .ss-statusbar select {
+  font-size: 11px; padding: 2px 4px; border-radius: 6px; max-width: 190px;
+  border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary);
+}
+.ss-toolbar .btn-sm.active { color: var(--accent); border-color: var(--accent); }
+.ss-statusbar { font-size: 11px; gap: 12px; }
+.ss-count { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ss-count b { font-weight: 500; color: var(--text-primary); }
+
+.ss-cell-pane { position: relative; flex-shrink: 0; display: flex; flex-direction: column; border-top: 1px solid var(--border); padding: 6px 10px 8px; gap: 5px; min-height: 72px; box-sizing: border-box; }
+.ss-cell-pane.hidden { display: none; }
+.ss-cell-grip { position: absolute; inset: -4px 0 auto; height: 8px; cursor: row-resize; z-index: 5; touch-action: none; }
+.ss-cell-grip::after { content: ''; position: absolute; left: calc(50% - 18px); top: 3px; width: 36px; height: 3px; border-radius: 2px; background: var(--border); transition: background 0.18s; }
+.ss-cell-grip:hover::after { background: var(--accent); }
+.ss-cell-head { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; color: var(--text-muted); }
+.ss-cell-head span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-cell-head span:last-child { flex-shrink: 0; }
+#ss-cell-text { flex: 1; min-height: 0; resize: none; font: inherit; font-size: 13.5px; line-height: 1.5; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg-input); color: var(--text-primary); }
+#ss-cell-text:focus { outline: none; border-color: var(--accent); }
+#ss-cell-text:disabled { opacity: 0.5; }
+
+.ss-cols-list { max-height: 50vh; overflow-y: auto; border: 1px solid var(--border-glass); border-radius: var(--glass-radius); padding: 6px; background: var(--bg-input); }
+.ss-col-row { display: grid; grid-template-columns: 16px 30px minmax(90px, 0.8fr) 1.2fr; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 12.5px; cursor: pointer; transition: opacity 0.18s; }
+.ss-col-row:hover { background: var(--bg-glass-hover); }
+.ss-col-row.off { opacity: 0.5; }
+.ss-col-row input { accent-color: var(--accent); margin: 0; }
+.ss-col-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-col-letter, .ss-col-sample { color: var(--text-muted); font-size: 11px; }
+.ss-col-name { font-weight: 600; color: var(--text-primary); }
+
+/* ─── Схема: елементи списків ─── */
+.schema-nocheck { width: 14px; flex-shrink: 0; }
+.schema-index { color: var(--text-muted); font-weight: 500; }
+.schema-truncated-note { opacity: 0.7; font-style: italic; padding-left: 24px; font-size: 11px; color: var(--text-muted); }
+.schema-node .schema-preview { max-width: 280px; }
+.schema-custom-multi { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; cursor: pointer; }
+.schema-custom-multi input, .pk-multi input { accent-color: var(--accent); margin: 0; }
+.schema-custom-preview-line { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pk-multi { display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--text-muted); cursor: pointer; }

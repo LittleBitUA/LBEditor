@@ -1,0 +1,47 @@
+/* ─── Іконки панелі: контур кольором тексту, дія — акцентом ─── */
+.tb-btn .hi { stroke: var(--accent); }
+.tb-btn .hf { fill: var(--accent); fill-opacity: 0.22; stroke: none; }
+.tb-btn text { fill: currentColor; stroke: none; font: 700 9.5px var(--ui-font, system-ui, sans-serif); text-anchor: middle; }
+.tb-btn text.hi { fill: var(--accent); }
+.tb-btn.tb-wide { width: auto; padding: 0 11px 0 9px; gap: 7px; font-size: 12px; font-weight: 500; color: var(--text-primary); }
+.schema-btn::before { content: none; }
+.schema-btn svg { width: 14px; height: 14px; display: block; }
+
+/* ─── Аналіз перекладу ─── */
+#terms-modal { width: min(920px, 94vw); height: min(720px, 86vh); }
+#terms-modal .modal-body { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: hidden; }
+.terms-source { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.terms-source > span:first-child { color: var(--text-secondary); }
+#terms-path { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto; }
+#terms-message { margin: auto; max-width: 460px; text-align: center; line-height: 1.6; color: var(--text-secondary); }
+#terms-results { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+#terms-results.hidden { display: none; }
+.terms-tools { display: flex; align-items: center; gap: 10px; }
+#terms-filters { flex: 1; }
+#terms-filters .sf-btn { font-size: 12px; }
+#terms-filters .sf-btn span { opacity: 0.65; margin-left: 3px; }
+#terms-search { width: 170px; }
+#terms-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 0 8px; }
+#terms-summary { font-size: 11.5px; color: var(--text-muted); }
+
+.term-row {
+  display: grid;
+  grid-template-columns: 18px minmax(120px, 1fr) minmax(140px, 1.1fr) minmax(0, 1.5fr) 66px;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
+}
+.term-row:hover { background: var(--bg-glass-hover); }
+.term-source { font-size: 13.5px; font-weight: 600; user-select: text; overflow-wrap: anywhere; }
+.term-row input[type="text"] { width: 100%; font-size: 13px; }
+.term-notes { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.term-count { font-size: 11.5px; color: var(--text-muted); text-align: right; white-space: nowrap; }
+.term-example { grid-column: 2 / -1; font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
+.term-chip { max-width: 100%; padding: 3px 9px; border: 0; border-radius: 8px; font-size: 11.5px; background: var(--bg-glass-active); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.term-variant { color: var(--dirty); background: var(--accent-subtle); }
+button.term-chip:hover { background: var(--accent-glow); color: var(--text-primary); }
+.terms-more { padding: 14px; text-align: center; font-size: 12px; color: var(--text-muted); }
+#terms-dict { margin-right: auto; max-width: 280px; }

@@ -20,8 +20,8 @@ function parseGamesList(filePath) {
   }
 }
 
-function calculateTranslationStats() {
-  const ext = calculateExtendedStatsSync();
+async function calculateTranslationStats() {
+  const ext = await calculateExtendedStats();
   return {
     totalLines: ext.totalLines,
     translatedLines: ext.uaLines,
@@ -86,7 +86,7 @@ function populateGameSelect(gamesPath, select) {
   }
 }
 
-function updateProgressStats() {
+async function updateProgressStats() {
   if (state.entries.length === 0) {
     document.getElementById('ps-total-lines').textContent = '— (файл не завантажено)';
     document.getElementById('ps-translated-lines').textContent = '—';
@@ -95,7 +95,7 @@ function updateProgressStats() {
     return;
   }
 
-  const stats = calculateTranslationStats();
+  const stats = await calculateTranslationStats();
   document.getElementById('ps-total-lines').textContent = stats.totalLines.toLocaleString();
   document.getElementById('ps-translated-lines').textContent = `${stats.translatedLines.toLocaleString()} (${stats.totalWords.toLocaleString()} слів)`;
   document.getElementById('ps-progress').textContent = `${stats.progress}%`;
@@ -138,7 +138,7 @@ function escapeRegex(str) {
 }
 
 async function browseGamesPath() {
-  const filePath = await ipcRenderer.invoke('dialog:open-ts');
+  const filePath = await host.dialog('open-ts');
   if (!filePath) return;
 
   document.getElementById('progress-games-path').value = filePath;
@@ -149,7 +149,7 @@ async function browseGamesPath() {
   populateGameSelect(filePath, select);
 }
 
-function updateProgressInGamesTs() {
+async function updateProgressInGamesTs() {
   const gamesPath = document.getElementById('progress-games-path').value;
   const gameId = document.getElementById('progress-game-select').value;
   const resultEl = document.getElementById('progress-result');
@@ -175,7 +175,7 @@ function updateProgressInGamesTs() {
   state.settings.progress_games_path = gamesPath;
   saveSettings();
 
-  const stats = calculateTranslationStats();
+  const stats = await calculateTranslationStats();
   const today = new Date().toISOString().slice(0, 10);
 
   try {
@@ -556,7 +556,7 @@ function writeRecoveryFile() {
       }),
     };
 
-    ioWriteRecovery(RECOVERY_FILE, snapshot);
+    host.queueWrite(RECOVERY_FILE, JSON.stringify(snapshot));
     state.recoveryDirty = false;
   } catch (e) {
     console.warn('Recovery write failed:', e.message);
@@ -732,4 +732,4 @@ async function confirmDiscardAll() {
   return true;
 }
 
-// ═══════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════

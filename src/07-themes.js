@@ -3,6 +3,7 @@
 // ═══════════════════════════════════════════════════════════
 
 const THEME_BG = {
+  glass: '#1b1b1b',
   dark: '#1b1b1b',
   light: '#f0f0f0',
   'blue-night': '#0d1520',
@@ -129,14 +130,14 @@ function applyTheme(theme) {
     if (ct) {
       document.documentElement.setAttribute('data-theme', ct.base || 'dark');
       applyCustomThemeVars(ct.vars);
-      ipcRenderer.send('window:set-bg', ct.vars['--bg-deep'] || '#1b1b1b');
+      host.setBackground(ct.vars['--bg-deep'] || '#1b1b1b');
     } else {
       document.documentElement.setAttribute('data-theme', 'dark');
-      ipcRenderer.send('window:set-bg', '#1b1b1b');
+      host.setBackground('#1b1b1b');
     }
   } else {
     document.documentElement.setAttribute('data-theme', t);
-    ipcRenderer.send('window:set-bg', THEME_BG[t] || '#1b1b1b');
+    host.setBackground(t === 'glass' && _nativeGlass ? '#00000000' : THEME_BG[t] || '#1b1b1b');
   }
   updateMonacoTheme(t);
 }
@@ -144,6 +145,7 @@ function applyTheme(theme) {
 // ─── Custom Theme Editor ───
 
 const BUILTIN_THEME_NAMES = {
+  glass: 'Скло',
   dark: '\u0422\u0435\u043c\u043d\u0430', light: '\u0421\u0432\u0456\u0442\u043b\u0430',
   'blue-night': '\u0421\u0438\u043d\u044f \u043d\u0456\u0447', 'green-forest': '\u0417\u0435\u043b\u0435\u043d\u0438\u0439 \u043b\u0456\u0441',
   'warm-amber': '\u0422\u0435\u043f\u043b\u0430 \u0430\u043c\u0431\u0440\u0430', rose: '\u0420\u043e\u0436\u0435\u0432\u0430',
@@ -285,7 +287,7 @@ function openThemeEditor(slug) {
   // Live preview: apply base theme then override with vars
   document.documentElement.setAttribute('data-theme', baseSelect.value);
   applyCustomThemeVars(vars);
-  ipcRenderer.send('window:set-bg', vars['--bg-deep'] || '#1b1b1b');
+  host.setBackground(vars['--bg-deep'] || '#1b1b1b');
 
   // Base theme change → reload all pickers from that theme
   baseSelect.onchange = () => {
@@ -293,7 +295,7 @@ function openThemeEditor(slug) {
     renderThemeEditorGroups(newVars);
     document.documentElement.setAttribute('data-theme', baseSelect.value);
     applyCustomThemeVars(newVars);
-    ipcRenderer.send('window:set-bg', newVars['--bg-deep'] || '#1b1b1b');
+    host.setBackground(newVars['--bg-deep'] || '#1b1b1b');
   };
 }
 
@@ -416,7 +418,7 @@ function renderThemeEditorGroups(vars) {
 
 function _livePreview(varName, value) {
   document.documentElement.style.setProperty(varName, value);
-  if (varName === '--bg-deep') ipcRenderer.send('window:set-bg', value);
+  if (varName === '--bg-deep') host.setBackground(value);
 }
 
 function collectThemeVarsFromEditor() {
@@ -506,4 +508,4 @@ function applySettingsToUI() {
   // Apply saved layout
   if (s.layout && s.layout !== 'list-left') {
     const container = document.getElementById('split-container');
-    if (container) container.classList.add('layout-' + s.layout);
+    if (container) container.classList.add('layout-' + s.layout);

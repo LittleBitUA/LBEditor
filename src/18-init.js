@@ -21,76 +21,40 @@ function setupZoom() {
 // ═══════════════════════════════════════════════════════════
 
 function setupDragDrop() {
-  // Visual feedback on welcome screen
+  // Перетягування обробляє Tauri: на відміну від вебв'ю, воно знає повні шляхи.
   const welcomeEl = document.getElementById('welcome-screen');
-  let _dragCounter = 0;
+  const slots = [...document.querySelectorAll('.migrate-slot')];
 
-  // Deliberately permissive: the only thing we must NOT touch is Monaco's own
-  // text drag, which always reports text/* types. Anything else — including a
-  // drag whose types we can't read — is treated as a file drop, because
-  // refusing it means Windows shows the "not allowed" cursor and the user
-  // simply can't open files by dragging.
-  const carriesFiles = (e) => {
-    const dt = e.dataTransfer;
-    if (!dt) return true;
-    let types;
-    try { types = Array.prototype.slice.call(dt.types || []); }
-    catch (_) { return true; }
-
-    if (types.length === 0) return true;
-    if (types.indexOf('Files') !== -1) return true;
-    // Pure text payload ⇒ this is an in-editor drag, leave it be.
-    return !types.every(t => typeof t === 'string' && t.indexOf('text/') === 0);
+  // Залежно від системи позиція приходить у фізичних або логічних пікселях
+  const slotAt = (pos) => {
+    if (!pos) return null;
+    for (const k of [window.devicePixelRatio || 1, 1]) {
+      const el = document.elementFromPoint(pos.x / k, pos.y / k);
+      const slot = el && el.closest('.migrate-slot');
+      if (slot) return slot;
+    }
+    return null;
+  };
+  const mark = (pos, active) => {
+    welcomeEl.classList.toggle('welcome-drop-active', active && !welcomeEl.classList.contains('hidden'));
+    const slot = active ? slotAt(pos) : null;
+    for (const s of slots) s.classList.toggle('dragover', s === slot);
   };
 
-  // Capture phase on purpose: Monaco installs its own drag handlers and stops
-  // propagation inside the editor, so a bubbling listener never ran there and
-  // Windows showed the "not allowed" cursor over the editor area.
-  const CAPTURE = true;
+  host.on('tauri://drag-enter', (e) => mark(e.position, true));
+  host.on('tauri://drag-over', (e) => mark(e.position, true));
+  host.on('tauri://drag-leave', () => mark(null, false));
+  host.on('tauri://drag-drop', (e) => {
+    const slot = slotAt(e.position);
+    mark(null, false);
+    if (e.paths.length === 0) return;
+    if (slot) loadMigrateSlot(slot.id.replace('migrate-slot-', ''), e.paths[0]);
+    else openDroppedPaths(e.paths);
+  });
+}
 
-  document.addEventListener('dragenter', (e) => {
-    if (!carriesFiles(e)) return;
-    e.preventDefault();
-    _dragCounter++;
-    if (welcomeEl && !welcomeEl.classList.contains('hidden')) {
-      welcomeEl.classList.add('welcome-drop-active');
-    }
-  }, CAPTURE);
-  document.addEventListener('dragleave', (e) => {
-    if (!carriesFiles(e)) return;
-    e.preventDefault();
-    _dragCounter--;
-    if (_dragCounter <= 0) {
-      _dragCounter = 0;
-      if (welcomeEl) welcomeEl.classList.remove('welcome-drop-active');
-    }
-  }, CAPTURE);
-  document.addEventListener('dragover', (e) => {
-    if (!carriesFiles(e)) return;
-    if (e.target.closest && e.target.closest('.migrate-slot')) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-  }, CAPTURE);
-  document.addEventListener('drop', (e) => {
-    if (!carriesFiles(e)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    _dragCounter = 0;
-    if (welcomeEl) welcomeEl.classList.remove('welcome-drop-active');
-    if (e.target.closest && e.target.closest('.migrate-slot')) return;
-
-    // Electron 29+: File.path is deprecated, use webUtils.getPathForFile()
-    const rawFiles = [...e.dataTransfer.files];
-    const items = [];
-    for (const f of rawFiles) {
-      let p = f.path;
-      if (!p && webUtils && webUtils.getPathForFile) {
-        try { p = webUtils.getPathForFile(f); } catch (_) {}
-      }
-      if (p) items.push({ path: p, name: f.name });
-    }
-    if (items.length === 0) return;
+async function openDroppedPaths(paths) {
+    const items = paths.map(p => ({ path: p }));
 
     // Check if a directory was dropped
     for (const item of items) {
@@ -118,9 +82,7 @@ function setupDragDrop() {
 
     // Check for spreadsheet files
     const xlsxFile = items.find(f => _SPREADSHEET_EXTS.includes(nodePath.extname(f.path).toLowerCase()));
-    console.log('[drop] xlsx check:', xlsxFile ? xlsxFile.path : 'none', 'exts:', items.map(f => nodePath.extname(f.path).toLowerCase()));
     if (xlsxFile) {
-      console.log('[drop] opening spreadsheet:', xlsxFile.path);
       openSpreadsheetFile(xlsxFile.path).catch(err => console.error('Drop xlsx error:', err));
       return;
     }
@@ -128,13 +90,8 @@ function setupDragDrop() {
     // Load all matching text/csv files
     const exts = getOtherExtensions();
     const txtFiles = items.filter(f => exts.some(ext => f.path.toLowerCase().endsWith(ext)));
-    if (txtFiles.length === 0) {
-      // Fallback: try to open any dropped file as text
-      for (const f of items) openTxtFile(f.path);
-    } else {
-      for (const f of txtFiles) openTxtFile(f.path);
-    }
-  }, CAPTURE);
+    // Послідовно: паралельні відкриття отримали б однаковий індекс
+    for (const f of txtFiles.length ? txtFiles : items) await openTxtFile(f.path);
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -219,25 +176,8 @@ function setupKeyboard() {
       return;
     }
 
-    // Ctrl+V — manual paste via Electron clipboard (native paste broken in Electron without role)
-    if (code === 'KeyV' && !e.shiftKey && !e.altKey) {
-      e.preventDefault(); e.stopPropagation();
-      const text = clipboard.readText();
-      if (!text) return;
-      const editor = getActiveEditor();
-      if (editor && editor.hasTextFocus()) {
-        pasteIntoMonaco(editor, text);
-      } else {
-        const el = document.activeElement;
-        if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
-          const s = el.selectionStart, end = el.selectionEnd;
-          el.value = el.value.slice(0, s) + text + el.value.slice(end);
-          el.selectionStart = el.selectionEnd = s + text.length;
-          el.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-      }
-      return;
-    }
+    // Ctrl+V — вставляє сам вебв'ю, далі подію обробляє Monaco або поле
+    if (code === 'KeyV' && !e.shiftKey && !e.altKey) return;
 
     // Ctrl+Z — two-tier undo:
     //   1) If editor is dirty → let Monaco handle undo (individual edits, executeEdits, etc.)
@@ -285,7 +225,7 @@ function setupKeyboard() {
       e.preventDefault(); e.stopPropagation();
       saveSession();
       confirmDiscardAll().then(ok => {
-        if (ok) { stopAutosave(); stopPeriodicBackup(); stopPowerWarningTimer(); stopRecoveryTimer(); deleteRecoveryFile(); terminateWorkers(); ipcRenderer.send('app:quit-confirmed'); }
+        if (ok) { stopAutosave(); stopPeriodicBackup(); stopPowerWarningTimer(); stopRecoveryTimer(); deleteRecoveryFile(); host.quit(); }
       });
       return;
     }
@@ -353,7 +293,7 @@ function setupKeyboard() {
       if (!pwOverlay.classList.contains('hidden')) { dismissPowerWarning(); return; }
       if (isFindDialogVisible()) { hideFindDialog(); getActiveEditor()?.focus(); return; }
       if (!document.getElementById('cmd-palette-overlay').classList.contains('hidden')) { hideCmdPalette(); return; }
-      for (const id of ['bookmarks-overlay', 'history-overlay', 'migrate-overlay', 'compare-overlay', 'stats-overlay', 'progress-overlay', 'wrap-overlay', 'freq-overlay', 'settings-overlay', 'glossary-overlay', 'diff-overlay', 'info-overlay', 'ref-overlay', 'modal-overlay']) {
+      for (const id of ['bookmarks-overlay', 'history-overlay', 'migrate-overlay', 'compare-overlay', 'stats-overlay', 'progress-overlay', 'wrap-overlay', 'freq-overlay', 'terms-overlay', 'settings-overlay', 'glossary-overlay', 'diff-overlay', 'info-overlay', 'ref-overlay', 'modal-overlay']) {
         const ol = document.getElementById(id);
         if (!ol.classList.contains('hidden')) {
           ol.classList.add('hidden');
@@ -410,13 +350,13 @@ function setupKeyboard() {
   document.addEventListener('paste', (e) => {
     const text = (e.clipboardData || window.clipboardData || '').getData &&
                  (e.clipboardData || window.clipboardData).getData('text');
-    if (!text) return;
+    if (!text || e.defaultPrevented) return;
     // Let INPUT/TEXTAREA handle paste natively
     const el = document.activeElement;
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
     // Insert into Monaco editor (even if it lost focus due to Win+V panel)
     const editor = getActiveEditor();
-    if (editor) {
+    if (editor && !editor.hasTextFocus()) { // інакше Monaco вставить сам
       e.preventDefault();
       editor.focus();
       pasteIntoMonaco(editor, text);
@@ -430,23 +370,6 @@ function setupKeyboard() {
   // pasting at the click target. Removed — Ctrl+V and the native `paste`
   // event above cover both normal paste and Win+V (Windows synthesizes a
   // paste event when an item is picked from the history popup).
-
-  // Kept in case other call sites reuse it.
-  function pasteTextIntoActive(text) {
-    const el = document.activeElement;
-    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
-      const s = el.selectionStart, end = el.selectionEnd;
-      el.value = el.value.slice(0, s) + text + el.value.slice(end);
-      el.selectionStart = el.selectionEnd = s + text.length;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-    } else {
-      const editor = getActiveEditor();
-      if (editor) {
-        editor.focus();
-        pasteIntoMonaco(editor, text);
-      }
-    }
-  }
 
   function pasteIntoMonaco(editor, text) {
     const sel = editor.getSelection();
@@ -466,7 +389,7 @@ function setupKeyboard() {
 
 function setupIPC() {
   // File → Відкрити недавнє
-  ipcRenderer.on('menu:open-recent', async (_event, item) => {
+  host.on('menu:open-recent', async (item) => {
     if (!item || !item.path) return;
     if (!fs.existsSync(item.path)) {
       showInfo('Недавні', `Шлях більше не існує:\n${item.path}`);
@@ -477,7 +400,7 @@ function setupIPC() {
     openRecentFile(item.path, item.mode);
   });
 
-  ipcRenderer.on('menu:action', async (_event, action) => {
+  host.on('menu:action', async (action) => {
     switch (action) {
       case 'clear-recent': {
         const answer = await ask('Недавні', 'Очистити список недавніх файлів?', 'yn');
@@ -523,6 +446,7 @@ function setupIPC() {
       case 'open-glossary': showGlossaryModal(); break;
       case 'apply-glossary': await applyGlossaryToEditor(); break;
       case 'freq-words': showFreqModal(); break;
+      case 'analyze-translation': showTermsModal(); break;
       case 'translator-ref': showRefModal(); break;
       case 'auto-wrap': showWrapModal(); break;
       case 'translation-stats': showStatsModal(); break;
@@ -537,14 +461,13 @@ function setupIPC() {
           stopPowerWarningTimer();
           stopRecoveryTimer();
           deleteRecoveryFile();
-          terminateWorkers();
-          ipcRenderer.send('app:quit-confirmed');
+          host.quit();
         }
         break;
     }
   });
 
-  ipcRenderer.on('app:before-quit', async () => {
+  host.on('app:before-quit', async () => {
     saveSession();
     if (await confirmDiscardAll()) {
       stopAutosave();
@@ -552,10 +475,7 @@ function setupIPC() {
       stopPowerWarningTimer();
       stopRecoveryTimer();
       deleteRecoveryFile();
-      terminateWorkers();
-      ipcRenderer.send('app:quit-confirmed');
-    } else {
-      ipcRenderer.send('app:quit-cancelled');
+      host.quit();
     }
   });
 }
@@ -849,16 +769,11 @@ function init() {
   cacheDom();
   state.settings = loadSettings();
   applySettingsToUI();
+  setupTitlebar().catch(e => logError('setupTitlebar', e));
 
   // Yield once to let browser paint loading screen, then init
   requestAnimationFrame(() => {
     setTimeout(async () => {
-      // ── Workers (start immediately, no DOM dependency) ──
-      initIOWorker();
-      initHighlightWorker();
-      initAnalysisWorker();
-      initComputeWorker();
-
       // ── All event listeners in one batch (fast, no I/O) ──
       loadFindHistory();
       setupEventListeners();
@@ -883,6 +798,9 @@ function init() {
       _setupCsvFormatsUI();
       setupTableView();
       setupWelcomeListeners();
+      setupGlass();
+      setupTerms();
+      setupSpreadsheet();
       document.getElementById('power-warning-dismiss').addEventListener('click', dismissPowerWarning);
       document.getElementById('power-warning-overlay').addEventListener('click', (e) => {
         if (e.target.id === 'power-warning-overlay') dismissPowerWarning();
@@ -894,9 +812,9 @@ function init() {
 
       // ── Welcome screen or CLI file ──
       let fileLoadedFromArgs = false;
-      const args = process.argv;
-      for (let i = 1; i < args.length; i++) {
-        if (args[i] && !args[i].startsWith('-') && args[i].toLowerCase().endsWith('.json')) {
+      const args = host.env.args.map(a => nodePath.resolve(a));
+      for (let i = 0; i < args.length; i++) {
+        if (args[i] && args[i].toLowerCase().endsWith('.json')) {
           if (fs.existsSync(args[i])) {
             hideWelcomeScreen();
             loadJsonAuto(args[i]);
@@ -912,15 +830,17 @@ function init() {
       startPowerWarningTimer();
       startRecoveryTimer();
       checkRecoveryOnStartup();
-      sendDictToWorker();
+      initSpellChecker();
       setupUpdateModal();
       checkForUpdatesOnStartup();
+
+      host.call('ui_ready');
 
       // ── Done — dismiss loading screen ──
       const ls = document.getElementById('loading-screen');
       if (ls) {
         ls.classList.add('fade-out');
-        setTimeout(() => { ls.remove(); ipcRenderer.send('window:show-menu'); }, 500);
+        setTimeout(() => { ls.remove();  }, 500);
       }
     }, 0);
   });
@@ -944,7 +864,7 @@ function setupUpdateModal() {
   });
   document.getElementById('update-open-page').addEventListener('click', () => {
     if (_updateInfo && _updateInfo.releaseUrl) {
-      ipcRenderer.invoke('app:open-external', _updateInfo.releaseUrl);
+      host.openExternal(_updateInfo.releaseUrl);
     }
   });
   document.getElementById('update-install').addEventListener('click', () => {
@@ -955,15 +875,14 @@ function setupUpdateModal() {
 async function checkForUpdatesOnStartup() {
   // Only check in packaged build — pointless in dev
   try {
-    const info = await ipcRenderer.invoke('app:get-exe-info');
-    if (!info || !info.isPackaged) return;
+    if (!host.env.isPackaged) return;
     // Wait a moment so the check doesn't compete with initial UI work
     setTimeout(async () => {
-      const result = await ipcRenderer.invoke('app:check-update');
+      const result = await host.call('check_update');
       if (!result || !result.ok || !result.hasUpdate) return;
       // Skip if user already dismissed this exact version
       if (state.settings.update_dismissed_version === result.latest) return;
-      _updateInfo = Object.assign({}, result, { isPortable: info.isPortable });
+      _updateInfo = Object.assign({}, result, { isPortable: host.env.isPortable });
       showUpdateModal();
     }, 3000);
   } catch (_) {}
@@ -1097,7 +1016,7 @@ async function runUpdateFlow() {
   // 2. Hand off to main process for download + replace + relaunch
   progressLabel.textContent = 'Завантаження нової версії…';
   progressBar.style.width = '55%';
-  const res = await ipcRenderer.invoke('app:download-and-update', _updateInfo.assetUrl);
+  const res = await host.call('install_update', { url: _updateInfo.assetUrl });
   if (res && res.ok) {
     progressLabel.textContent = 'Перезапуск…';
     progressBar.style.width = '100%';
@@ -1111,4 +1030,4 @@ async function runUpdateFlow() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', init);
+document.addEventListener('DOMContentLoaded', init);

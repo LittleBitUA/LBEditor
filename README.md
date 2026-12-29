@@ -2,7 +2,7 @@
 
 **Редактор локалізації для перекладу ігор українською мовою.**
 
-Electron-застосунок для роботи з текстовими ресурсами ігор — JSON-файлами діалогів, текстовими файлами та рядковими масивами. Має вбудований словник, перевірку орфографії, глосарій ігрових термінів та скляноморфний інтерфейс з темами.
+Застосунок на Rust (Tauri 2) для роботи з текстовими ресурсами ігор — JSON-файлами діалогів, текстовими файлами та рядковими масивами. Має вбудований словник, перевірку орфографії, глосарій ігрових термінів та скляноморфний інтерфейс з темами.
 
 ---
 
@@ -17,7 +17,6 @@ Electron-застосунок для роботи з текстовими рес
 | Linux | `LB-linux.AppImage` | AppImage (запускається без інсталяції) |
 | macOS | `LB-mac.dmg` | DMG-образ для macOS |
 
-> **macOS Tahoe (26+):** підтримується нативний ефект Liquid Glass через `NSGlassEffectView`.
 
 ---
 
@@ -37,15 +36,21 @@ Electron-застосунок для роботи з текстовими рес
 - Автозбереження та recovery-файл (захист від втрати даних)
 - Пакетний імпорт/експорт .txt файлів
 - Drag-and-drop файлів (.txt, .json, .lbproj) у вікно програми
-- Контекстне меню з іконками: мітки, закладки, порівняння, відкриття в провіднику
+- Контекстне меню: мітки, закладки, порівняння, відкриття в провіднику
 - Виділення всіх записів (Ctrl+A) та видалення зі списку (Delete)
 
 ### Словник та глосарій
 - 940+ термінів ігрової локалізації (Yakuza, NieR тощо)
 - Редактор глосарію (Ctrl+G) з пошуком та автозаміною
 - Підсвітка термінів глосарію в тексті
-- Перевірка орфографії українською (nspell + uk_UA)
+- Перевірка орфографії українською (spellbook + uk_UA)
 - Аналіз частих слів (Ctrl+Shift+A)
+- Аналіз перекладу: знаходить імена й терміни в парах «оригінал — переклад» і додає їх до словника
+
+### Таблиці та схеми
+- CSV і Excel у вигляді таблиці: закріплений заголовок, приховування стовпців, повний текст комірки, підрахунок за стовпцем
+- Схеми для JSON, XML, CSV, SRT і Key=Value: вибір полів та окремих елементів списків
+- Власні схеми на regex, зокрема через переноси рядків
 
 ### Аналітика
 - Прогрес перекладу — записи, рядки, відсоток
@@ -54,9 +59,8 @@ Electron-застосунок для роботи з текстовими рес
 - Синхронізація прогресу між файлами (Ctrl+Shift+P)
 
 ### Інтерфейс
-- **macOS Tahoe:** нативний Liquid Glass (`NSGlassEffectView`)
 - Скляноморфний (glass morphism) дизайн
-- 12 вбудованих тем + редактор власних тем
+- Типова тема «Скло» (графітове скло, вишитий поступ), ще 12 вбудованих і редактор власних тем
 - Налаштування шрифту, ефектів, перенесення рядків
 - Командна палітра (F1)
 - Попередження про можливе вимкнення світла
@@ -94,7 +98,7 @@ chmod +x LB-linux.AppImage
 
 ### Зі сорс-коду
 
-**Вимоги:** [Node.js](https://nodejs.org/) 22+ та npm
+**Вимоги:** [Rust](https://rustup.rs/), [Node.js](https://nodejs.org/) 22+ та [системні залежності Tauri](https://tauri.app/start/prerequisites/)
 
 ```bash
 git clone https://github.com/LittleBitUA/LBEditor.git
@@ -107,14 +111,19 @@ npm install
 npm start
 ```
 
-Збірка:
+Збірка для поточної системи:
 ```bash
-npm run build          # Windows (.exe)
-npm run build:linux    # Linux (AppImage)
-npm run build:mac      # macOS (DMG)
+npm run build
 ```
 
-Результат у теці `dist/`.
+Результат у `src-tauri/target/release/bundle/`.
+
+Тести:
+```bash
+npm test               # модульні тести JS і Rust
+npm run test:parity    # звірка Rust-ядра з JS-версією 1.x
+npm run test:e2e       # наскрізний сценарій у справжньому вікні
+```
 
 ---
 
@@ -122,24 +131,19 @@ npm run build:mac      # macOS (DMG)
 
 ```
 LBEditor/
-├── main.js                 # Electron main process — меню, діалоги, IPC
-├── renderer.js             # Зібраний файл логіки (з src/)
-├── index.html              # Розмітка інтерфейсу
-├── styles.css              # Зібрані стилі (зі styles/)
-├── build.js                # Скрипт збірки: src/*.js → renderer.js, styles/*.css → styles.css
-├── src/                    # Модулі renderer (01-head … 18-init)
-├── styles/                 # Модулі стилів (01-themes … 11-effects)
-├── highlight-worker.js     # Worker: перевірка орфографії + підсвітка глосарію
-├── analysis-worker.js      # Worker: статистика, прогрес, часті слова
-├── io-worker.js            # Worker: файлові операції, recovery
-├── editor_glossary.json    # Глосарій ігрових термінів (940+ записів)
-├── package.json            # Конфігурація npm та electron-builder
-├── dicts/
-│   ├── uk_UA.aff           # Словник nspell — афікси
-│   └── uk_UA.dic           # Словник nspell — слова
-└── build/
-    ├── icon.ico            # Іконка Windows
-    └── icon.png            # Іконка PNG (Linux / macOS)
+├── src-tauri/              # Rust
+│   ├── src/lib.rs          # Ядро без залежності від вікна: файли, кодування, CSV,
+│   │                       #   глосарій, орфографія, статистика, порівняння, міграція
+│   └── src/main.rs         # Вікно, меню, діалоги, оновлення, команди для інтерфейсу
+├── ui/host.js              # Міст між інтерфейсом і Rust
+├── src/                    # Модулі інтерфейсу (01-head … 19-parse-keys)
+├── lib/                    # Чиста логіка форматів: SRT, CSV, INI, схеми
+├── styles/                 # Модулі стилів
+├── index.html              # Розмітка
+├── build.js                # Збирає інтерфейс у ui-dist/
+├── test/                   # Тести; reference/ — JS-воркери 1.x для звірки
+├── dicts/                  # Український словник (вбудовується в програму)
+└── editor_glossary.json    # Типовий глосарій (вбудовується в програму)
 ```
 
 ### Дані користувача
@@ -156,7 +160,7 @@ LBEditor/
 - **Портативна версія (Windows)** — поруч з .exe
 - **Інсталятор (Windows)** — `%AppData%/LB Editor`
 - **Linux / macOS** — `~/.config/LB Editor` або `~/Library/Application Support/LB Editor`
-- **Режим розробки** — тека проєкту
+- Іншу теку можна задати змінною `LB_DATA_DIR`
 
 ---
 
@@ -196,14 +200,12 @@ LBEditor/
 
 ## Технології
 
-- **[Electron](https://www.electronjs.org/) 33** — кросплатформний десктоп-фреймворк
+- **[Rust](https://www.rust-lang.org/) + [Tauri 2](https://tauri.app/)** — ядро й віконна оболонка
 - **[Monaco Editor](https://microsoft.github.io/monaco-editor/)** — редактор з підсвіткою синтаксису (основа VS Code)
 - **Vanilla JavaScript** — без фронтенд-фреймворків
-- **[nspell](https://github.com/wooorm/nspell)** — перевірка орфографії (OpenOffice-сумісні словники)
-- **[electron-liquid-glass](https://github.com/Meridius-Labs/electron-liquid-glass)** — нативний Liquid Glass для macOS Tahoe
+- **[spellbook](https://github.com/helix-editor/spellbook)** — перевірка орфографії (словники Hunspell)
 - **Worker Threads** — виокремлення важких операцій (I/O, аналіз, підсвітка)
 - **Glass Morphism CSS** — скляноморфний дизайн з backdrop-filter blur
-- **[electron-builder](https://www.electron.build/)** — збірка для Windows, Linux, macOS
 
 ---
 

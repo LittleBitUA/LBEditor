@@ -336,7 +336,7 @@ function setupEntryContextMenu() {
         let fullPath = entry.filePath || state.filePath || '';
         if (fullPath) {
           fullPath = nodePath.resolve(fullPath);
-          shell.showItemInFolder(fullPath);
+          host.reveal(fullPath).catch(e => logError('reveal', e));
         }
       }
     }
@@ -1224,7 +1224,8 @@ function doReplaceAllEntries() {
         return line;
       };
 
-      newText = newText.map(replaceLine);
+      // Рядок таблиці не можна склеювати з сусіднім: у комірках бувають свої переноси
+      newText = isTableEntry(entry) ? newText.map(replaceLine) : replaceLine(newText.join('\n')).split('\n');
       newVisSp = newVisSp.map(replaceLine);
 
       if (changed) {
@@ -1672,7 +1673,6 @@ function showSidePanel(entryIdx, originalMode) {
       document.getElementById('side-panel-monaco'),
       {
         language: 'plaintext',
-        theme: 'lb-theme',
         minimap: { enabled: false },
         lineNumbers: 'on',
         wordWrap: state.settings.word_wrap ? 'on' : 'off',
@@ -2063,4 +2063,4 @@ function countWords(text) {
 }
 
 function classifyLine(trimmed) {
-  // Count Cyrillic and Latin letter characters
+  // Count Cyrillic and Latin letter characters

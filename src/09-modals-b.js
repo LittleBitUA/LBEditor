@@ -22,7 +22,7 @@ async function importGlossary() {
   _dialogBusy = true;
   let filePath;
   try {
-    filePath = await ipcRenderer.invoke('dialog:open-file');
+    filePath = await host.dialog('open-file');
   } finally { _dialogBusy = false; }
   if (!filePath) return;
 
@@ -84,7 +84,7 @@ async function exportGlossary() {
   _dialogBusy = true;
   let savePath;
   try {
-    savePath = await ipcRenderer.invoke('dialog:save-file', 'glossary.json');
+    savePath = await host.dialog('save-file', 'glossary.json');
   } finally { _dialogBusy = false; }
   if (!savePath) return;
 
@@ -373,4 +373,4 @@ function charDiff(lineA, lineB) {
   const n = a.length, m = b.length;
   if (n * m > 100000) {
     return {
-      htmlA: '<mark class="compare-char-del">' + escHtml(lineA) + '</mark>',
+      htmlA: '<mark class="compare-char-del">' + escHtml(lineA) + '</mark>',

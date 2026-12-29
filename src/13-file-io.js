@@ -45,7 +45,7 @@ async function openFile() {
   if (_dialogBusy) return;
   _dialogBusy = true;
   try {
-    const filePath = await ipcRenderer.invoke('dialog:open-file');
+    const filePath = await host.dialog('open-file');
     if (!filePath) return;
     const ext = nodePath.extname(filePath).toLowerCase();
     if (_SPREADSHEET_EXTS.includes(ext)) {
@@ -62,93 +62,6 @@ async function openFile() {
 // ═══════════════════════════════════════════════════════════
 //  CSV / Spreadsheet helpers  (Tablecruncher-style FSM parser)
 // ═══════════════════════════════════════════════════════════
-
-// ── Encoding detection (BOM-based, like Tablecruncher) ─────────────
-
-const _ENC_UTF8     = 'utf-8';
-const _ENC_UTF8BOM  = 'utf-8-bom';
-const _ENC_UTF16LE  = 'utf-16le';
-const _ENC_UTF16BE  = 'utf-16be';
-const _ENC_LATIN1   = 'latin1';
-
-function _detectEncoding(buf) {
-  if (buf.length >= 3 && buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) {
-    return { encoding: _ENC_UTF8BOM, bomBytes: 3 };
-  }
-  if (buf.length >= 2 && buf[0] === 0xFF && buf[1] === 0xFE) {
-    return { encoding: _ENC_UTF16LE, bomBytes: 2 };
-  }
-  if (buf.length >= 2 && buf[0] === 0xFE && buf[1] === 0xFF) {
-    return { encoding: _ENC_UTF16BE, bomBytes: 2 };
-  }
-  // Validate UTF-8 by scanning for invalid sequences
-  if (_isValidUtf8(buf)) {
-    return { encoding: _ENC_UTF8, bomBytes: 0 };
-  }
-  // Fallback: Latin-1 / Windows-1252
-  return { encoding: _ENC_LATIN1, bomBytes: 0 };
-}
-
-function _isValidUtf8(buf) {
-  // Check up to 200 KB for performance (like Tablecruncher's 200MB but scaled for JS)
-  const limit = Math.min(buf.length, 200 * 1024);
-  for (let i = 0; i < limit;) {
-    const b = buf[i];
-    if (b <= 0x7F) { i++; continue; }
-    let extra;
-    if ((b & 0xE0) === 0xC0) extra = 1;
-    else if ((b & 0xF0) === 0xE0) extra = 2;
-    else if ((b & 0xF8) === 0xF0) extra = 3;
-    else return false;
-    if (i + extra >= limit) break; // partial at end — OK
-    for (let j = 1; j <= extra; j++) {
-      if ((buf[i + j] & 0xC0) !== 0x80) return false;
-    }
-    i += 1 + extra;
-  }
-  return true;
-}
-
-function _decodeBuffer(buf, enc) {
-  switch (enc.encoding) {
-    case _ENC_UTF8BOM:
-      return buf.slice(enc.bomBytes).toString('utf-8');
-    case _ENC_UTF16LE:
-      return buf.slice(enc.bomBytes).toString('utf16le');
-    case _ENC_UTF16BE: {
-      // Node has no native utf16be — copy, swap bytes, decode as utf16le
-      const data = Buffer.from(buf.slice(enc.bomBytes));
-      for (let i = 0; i + 1 < data.length; i += 2) {
-        const tmp = data[i]; data[i] = data[i + 1]; data[i + 1] = tmp;
-      }
-      return data.toString('utf16le');
-    }
-    case _ENC_LATIN1:
-      return buf.toString('latin1');
-    default:
-      return buf.toString('utf-8');
-  }
-}
-
-function _encodeString(text, enc) {
-  switch (enc) {
-    case _ENC_UTF8BOM:
-      return Buffer.concat([Buffer.from([0xEF, 0xBB, 0xBF]), Buffer.from(text, 'utf-8')]);
-    case _ENC_UTF16LE:
-      return Buffer.concat([Buffer.from([0xFF, 0xFE]), Buffer.from(text, 'utf16le')]);
-    case _ENC_UTF16BE: {
-      const le = Buffer.from(text, 'utf16le');
-      for (let i = 0; i + 1 < le.length; i += 2) {
-        const tmp = le[i]; le[i] = le[i + 1]; le[i + 1] = tmp;
-      }
-      return Buffer.concat([Buffer.from([0xFE, 0xFF]), le]);
-    }
-    case _ENC_LATIN1:
-      return Buffer.from(text, 'latin1');
-    default:
-      return Buffer.from(text, 'utf-8');
-  }
-}
 
 // ── FSM CSV parser (handles multiline quoted fields) ───────────────
 
@@ -359,12 +272,40 @@ function _sheetToText(sheet, delim) {
   return XLSX.utils.sheet_to_csv(sheet, { FS: delim, RS: '\n' });
 }
 
-function _textToSheet(text, delim) {
-  // Parse CSV text back into a XLSX sheet
-  const lines = text.split('\n');
-  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-  const aoa = lines.map(l => _splitCsvLine(l, delim));
-  return XLSX.utils.aoa_to_sheet(aoa);
+// lines — рядки таблиці; перенос усередині комірки лишається в лапках того самого рядка
+function _linesToSheet(lines, delim) {
+  return XLSX.utils.aoa_to_sheet(lines.map(l => _splitCsvLine(l, delim)));
+}
+
+function _makeTextEntry(filePath, file, idx) {
+  const entry = new TxtEntry(filePath, file.lines, idx);
+  entry._encoding = file.encoding;
+  if (file.delimiter) {
+    entry._csvDelim = file.delimiter;
+    entry._isCsv = true;
+  }
+  return entry;
+}
+
+// Один запис на книгу; аркуші перемикаються вкладками.
+async function _makeSpreadsheetEntry(filePath, idx) {
+  const wb = await host.readWorkbook(filePath);
+  const names = wb.SheetNames || [];
+  if (names.length === 0) throw new Error('Файл не містить аркушів.');
+  const format = (state.settings.csv_formats || {})[nodePath.extname(filePath).toLowerCase()] || {};
+  const delim = format.delimiter || ',';
+  const sheets = {};
+  for (const name of names) {
+    sheets[name] = _rowsToLines(_parseCsvFull(_sheetToText(wb.Sheets[name], delim), delim), delim);
+  }
+  const entry = new TxtEntry(filePath, [...sheets[names[0]]], idx);
+  entry._xlsxSourcePath = filePath;
+  entry._xlsxDelim = delim;
+  entry._isSpreadsheet = true;
+  entry._xlsxSheetNames = [...names];
+  entry._xlsxCurrentSheet = names[0];
+  if (names.length > 1) entry._xlsxSheets = sheets;
+  return entry;
 }
 
 async function openSpreadsheetFile(filePath) {
@@ -401,54 +342,18 @@ async function openSpreadsheetFile(filePath) {
     return;
   }
 
-  let wb;
+  const idx = state.entries.length;
+  let entry;
   try {
-    wb = XLSX.readFile(filePath, { type: 'file', cellStyles: true });
+    entry = await _makeSpreadsheetEntry(filePath, idx);
   } catch (e) {
     showInfo('Помилка', `Не вдалося прочитати Excel:\n${e.message}`);
     return;
   }
-
-  if (!wb.SheetNames || wb.SheetNames.length === 0) {
-    showInfo('Помилка', 'Файл не містить аркушів.');
-    return;
-  }
-
-  // Determine delimiter for output: default comma, or from settings
-  const format = (state.settings.csv_formats || {})[nodePath.extname(filePath).toLowerCase()] || {};
-  const delim = format.delimiter || ',';
   const baseName = nodePath.basename(filePath);
-
-  // First sheet becomes the entry text
-  const firstSheet = wb.SheetNames[0];
-  const firstCsv = _sheetToText(wb.Sheets[firstSheet], delim);
-  const firstLines = firstCsv.split('\n');
-  if (firstLines.length > 0 && firstLines[firstLines.length - 1] === '') firstLines.pop();
-
-  const idx = state.entries.length;
-  const entry = new TxtEntry(filePath, firstLines, idx);
   entry.file = baseName;
   entry.external = true;
   entry.externalDir = nodePath.basename(nodePath.dirname(filePath));
-  entry._xlsxSourcePath = filePath;
-  entry._xlsxDelim = delim;
-  entry._isSpreadsheet = true;
-
-  // Store all sheets data for tab switching
-  if (wb.SheetNames.length > 1) {
-    entry._xlsxSheets = {};
-    for (const sn of wb.SheetNames) {
-      const csv = _sheetToText(wb.Sheets[sn], delim);
-      const lines = csv.split('\n');
-      if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-      entry._xlsxSheets[sn] = lines;
-    }
-    entry._xlsxSheetNames = [...wb.SheetNames];
-    entry._xlsxCurrentSheet = firstSheet;
-  } else {
-    entry._xlsxSheetNames = [firstSheet];
-    entry._xlsxCurrentSheet = firstSheet;
-  }
 
   state.entries.push(entry);
 
@@ -458,8 +363,9 @@ async function openSpreadsheetFile(filePath) {
   updateProgress();
 
   setTitle(`LB \u2014 ${baseName}`);
-  const sheetInfo = wb.SheetNames.length > 1
-    ? ` (${wb.SheetNames.length} аркушів)`
+  const sheets = entry._xlsxSheetNames.length;
+  const sheetInfo = sheets > 1
+    ? ` (${sheets} аркушів)`
     : '';
   setStatus(`Відкрито: ${baseName}${sheetInfo}`);
   } catch (err) {
@@ -529,6 +435,7 @@ function renderSheetTabs(entry) {
 let _ssViewActive = false;
 
 let _ssCurrentEntry = null;
+let _ssShownKey = '';
 let _ssHasHeaders = false;
 
 function _delimName(d) {
@@ -552,18 +459,17 @@ function _detectHasHeaders(rows) {
 }
 
 function showSpreadsheetView(entry) {
+  const viewKey = tableView(entry).key;
+  const same = _ssViewActive && viewKey === _ssShownKey;
+  if (!same) _ssSel = null;
+  _ssShownKey = viewKey;
+  _ssEditingCell = null;
   _ssCurrentEntry = entry;
   const delim = entry._xlsxDelim || entry._csvDelim || ',';
   const lines = entry.text;
   const rows = lines.map(l => _splitCsvLine(l, delim));
 
-  // Detect headers
-  const fmt = _getCsvFormat(entry) || {};
-  let hasHeaders = fmt.hasHeaders;
-  if (hasHeaders === undefined || hasHeaders === null) {
-    hasHeaders = _detectHasHeaders(rows);
-  }
-  _ssHasHeaders = hasHeaders;
+  _ssHasHeaders = tableHasHeaders(entry, rows);
 
   // Populate toolbar
   const infoEl = document.getElementById('ss-toolbar-info');
@@ -572,21 +478,14 @@ function showSpreadsheetView(entry) {
   if (delimBadge) delimBadge.textContent = _delimName(delim);
   const encBadge = document.getElementById('ss-encoding-badge');
   if (encBadge) encBadge.textContent = (entry._encoding || 'UTF-8').toUpperCase();
-  const headerCheck = document.getElementById('ss-header-check');
-  if (headerCheck) {
-    headerCheck.checked = hasHeaders;
-    headerCheck.onchange = () => {
-      _ssHasHeaders = headerCheck.checked;
-      _rebuildSpreadsheetTable(entry);
-    };
-  }
+  document.getElementById('ss-header-check').checked = _ssHasHeaders;
 
-  _rebuildSpreadsheetTable(entry);
-
-  // Show spreadsheet container, hide monaco
+  // Show spreadsheet container, hide monaco — до побудови, бо ширина стовпців залежить від вікна
   document.getElementById('spreadsheet-container').style.display = 'flex';
   document.getElementById('flat-editor-container').style.display = 'none';
   _ssViewActive = true;
+  _ssApplyLook();
+  _rebuildSpreadsheetTable(entry, same);
 
   // Hide left panel for spreadsheet (sheets are in bottom tabs)
   document.getElementById('left-panel').style.display = 'none';
@@ -599,7 +498,7 @@ function showSpreadsheetView(entry) {
 // ── Virtualized spreadsheet rendering ──────────────────────
 // Only renders visible rows (± buffer) for smooth scrolling on large CSVs.
 
-const _SS_ROW_H = 28;    // row height in px
+let _ssRowH = 28;        // row height in px (залежить від кількості рядків тексту в комірці)
 const _SS_BUFFER = 10;   // extra rows above/below viewport
 let _ssRows = [];         // parsed rows (arrays of fields)
 let _ssColCount = 0;
@@ -609,7 +508,8 @@ let _ssRenderedFirst = -1;
 let _ssRenderedLast = -1;
 let _ssEditingCell = null; // { row, col, input } — currently edited cell
 
-function _rebuildSpreadsheetTable(entry) {
+// keepScroll — та сама таблиця після зміни вигляду, а не інший файл
+function _rebuildSpreadsheetTable(entry, keepScroll) {
   const delim = entry._xlsxDelim || entry._csvDelim || ',';
   const lines = entry.text;
   _ssRows = lines.map(l => _splitCsvLine(l, delim));
@@ -617,6 +517,10 @@ function _rebuildSpreadsheetTable(entry) {
   _ssStartRow = hasHeaders ? 1 : 0;
   _ssColCount = _ssRows.reduce((max, r) => Math.max(max, r.length), 0);
   _ssEditingCell = null;
+  const hidden = new Set(tableView(entry).hidden);
+  _ssCols = Array.from({ length: _ssColCount }, (_, c) => c).filter(c => !hidden.has(c));
+  if (_ssCols.length === 0) _ssCols = Array.from({ length: _ssColCount }, (_, c) => c); // файл змінився — не лишаємо порожню таблицю
+  if (_ssSel && (!_ssCols.includes(_ssSel.col) || _ssSel.row >= _ssRows.length)) _ssSel = null;
 
   const thead = document.getElementById('ss-thead');
   const tbody = document.getElementById('ss-tbody');
@@ -630,23 +534,23 @@ function _rebuildSpreadsheetTable(entry) {
   numTh.textContent = '';
   headerRow.appendChild(numTh);
 
-  const headers = hasHeaders ? _ssRows[0] : [];
-  for (let c = 0; c < _ssColCount; c++) {
+  for (const c of _ssCols) {
     const th = document.createElement('th');
-    th.textContent = hasHeaders && headers[c] ? headers[c] : _colLetter(c);
+    th.dataset.col = c;
+    th.textContent = th.title = _ssColName(c);
     headerRow.appendChild(th);
   }
   thead.appendChild(headerRow);
 
   // Compute column widths from data (using canvas — fast, no DOM)
-  _ssColWidths = _computeColWidths(_ssRows, _ssColCount, hasHeaders, thead);
+  _ssColWidths = _computeColWidths(_ssRows, _ssCols, hasHeaders);
 
   // Apply colgroup + table width
   _applyColWidths();
 
   // Setup virtual scroll container
   const dataRowCount = _ssRows.length - _ssStartRow;
-  const totalH = dataRowCount * _SS_ROW_H;
+  const totalH = dataRowCount * _ssRowH;
 
   // Spacer to set the scroll height
   tbody.innerHTML = '';
@@ -675,24 +579,21 @@ function _rebuildSpreadsheetTable(entry) {
 
   // Status bar
   const statusRows = document.getElementById('ss-status-rows');
-  if (statusRows) statusRows.textContent = `${dataRowCount} rows × ${_ssColCount} cols`;
-  const statusSel = document.getElementById('ss-status-selection');
-  if (statusSel) statusSel.textContent = 'Selection: —';
+  if (statusRows) statusRows.textContent = `${dataRowCount} × ${_ssColCount}`;
+  const some = _ssCols.length < _ssColCount;
+  _ssEl('cols-btn').textContent = some ? `Стовпці ${_ssCols.length}/${_ssColCount}` : 'Стовпці';
+  _ssEl('cols-btn').classList.toggle('active', some);
+  _ssRenderCount();
 
-  // Attach scroll handler
   const scrollEl = document.querySelector('.ss-scroll');
-  scrollEl.removeEventListener('scroll', _onSsScroll);
-  scrollEl.addEventListener('scroll', _onSsScroll);
+  if (!keepScroll) { scrollEl.scrollTop = 0; scrollEl.scrollLeft = 0; }
 
   // Initial render
   _ssVirtualRender();
+  _ssShowCell();
 
   // Add resize handles
   _initSsResizeHandles();
-}
-
-function _onSsScroll() {
-  _ssVirtualRender();
 }
 
 function _ssVirtualRender() {
@@ -703,8 +604,8 @@ function _ssVirtualRender() {
   const dataRowCount = _ssRows.length - _ssStartRow;
 
   // Which data rows are visible?
-  let firstVisible = Math.floor(scrollTop / _SS_ROW_H);
-  let lastVisible = Math.ceil((scrollTop + viewH) / _SS_ROW_H);
+  let firstVisible = Math.floor(scrollTop / _ssRowH);
+  let lastVisible = Math.ceil((scrollTop + viewH) / _ssRowH);
   firstVisible = Math.max(0, firstVisible - _SS_BUFFER);
   lastVisible = Math.min(dataRowCount - 1, lastVisible + _SS_BUFFER);
 
@@ -727,7 +628,7 @@ function _ssVirtualRender() {
   for (let vi = firstVisible; vi <= lastVisible; vi++) {
     const r = vi + _ssStartRow; // actual row index in _ssRows
     const tr = document.createElement('tr');
-    tr.style.height = _SS_ROW_H + 'px';
+    tr.style.height = _ssRowH + 'px';
     tr.dataset.row = r;
 
     const numTd = document.createElement('td');
@@ -736,10 +637,10 @@ function _ssVirtualRender() {
     tr.appendChild(numTd);
 
     const row = _ssRows[r] || [];
-    for (let c = 0; c < _ssColCount; c++) {
+    for (const c of _ssCols) {
       const td = document.createElement('td');
       td.className = 'ss-cell-td';
-      td.textContent = row[c] || '';
+      _ssFillCell(td, row[c] || '');
       td.dataset.row = r;
       td.dataset.col = c;
       tr.appendChild(td);
@@ -749,79 +650,60 @@ function _ssVirtualRender() {
   tbody.insertBefore(frag, spacerBottom);
 
   // Adjust spacers
-  spacerTop.style.height = (firstVisible * _SS_ROW_H) + 'px';
-  const bottomH = (dataRowCount - lastVisible - 1) * _SS_ROW_H;
+  spacerTop.style.height = (firstVisible * _ssRowH) + 'px';
+  const bottomH = (dataRowCount - lastVisible - 1) * _ssRowH;
   spacerBottom.style.height = Math.max(0, bottomH) + 'px';
 
   _ssRenderedFirst = firstVisible;
   _ssRenderedLast = lastVisible;
+  _ssMarkSelected();
 }
 
 // ── Click-to-edit on cells ─────────────────────────────────
-// Uses event delegation on tbody — no per-cell listeners needed.
-
-function _initSsCellEvents() {
-  const tbody = document.getElementById('ss-tbody');
-  tbody.removeEventListener('click', _onSsTbodyClick);
-  tbody.addEventListener('click', _onSsTbodyClick);
-  tbody.removeEventListener('dblclick', _onSsTbodyDblClick);
-  tbody.addEventListener('dblclick', _onSsTbodyDblClick);
-}
+// Слухачі навішує setupSpreadsheet (21-table.js), один раз на всю таблицю.
 
 function _onSsTbodyClick(e) {
   const td = e.target.closest('td.ss-cell-td');
-  if (!td) return;
-  const row = parseInt(td.dataset.row, 10);
-  const col = parseInt(td.dataset.col, 10);
-  // Update selection in status bar
-  const statusSel = document.getElementById('ss-status-selection');
-  if (statusSel) {
-    const colLabel = _ssHasHeaders
-      ? (document.querySelectorAll('#ss-thead th')[col + 1]?.textContent || _colLetter(col))
-      : _colLetter(col);
-    statusSel.textContent = `Selection: R${(_ssHasHeaders ? row : row + 1)} COL:${colLabel}`;
-  }
-  // Highlight row
-  const tbody = document.getElementById('ss-tbody');
-  tbody.querySelectorAll('tr.ss-selected').forEach(tr => tr.classList.remove('ss-selected'));
-  td.closest('tr')?.classList.add('ss-selected');
+  if (!td || e.target.closest('textarea')) return;
+  document.querySelector('.ss-scroll').focus({ preventScroll: true });
+  _ssSelect(Number(td.dataset.row), Number(td.dataset.col));
 }
 
 function _onSsTbodyDblClick(e) {
   const td = e.target.closest('td.ss-cell-td');
-  if (!td) return;
+  if (!td || e.target.closest('textarea')) return;
   _ssStartEditing(td);
 }
 
 function _ssStartEditing(td) {
   _ssCommitEdit(); // commit previous
-  const row = parseInt(td.dataset.row, 10);
-  const col = parseInt(td.dataset.col, 10);
-  const input = document.createElement('input');
-  input.type = 'text';
+  const row = Number(td.dataset.row), col = Number(td.dataset.col);
+  if (_ssSel?.row !== row || _ssSel?.col !== col) _ssSelect(row, col);
+  // textarea, а не input: input мовчки викидає переноси рядків
+  const input = document.createElement('textarea');
   input.className = 'ss-cell';
-  input.value = td.textContent;
-  input.dataset.row = row;
-  input.dataset.col = col;
+  input.value = (_ssRows[row] || [])[col] || '';
+  input.rows = 1;
   td.textContent = '';
   td.appendChild(input);
   input.focus();
   input.select();
   _ssEditingCell = { row, col, input, td };
 
-  input.addEventListener('blur', () => _ssCommitEdit());
+  input.addEventListener('blur', () => { if (_ssEditingCell?.input === input) _ssCommitEdit(); });
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); _ssCommitEdit(); }
-    if (e.key === 'Escape') { e.preventDefault(); _ssCancelEdit(); }
-    if (e.key === 'Tab') {
+    const back = () => document.querySelector('.ss-scroll').focus({ preventScroll: true });
+    if (e.key === 'Enter' && (e.shiftKey || e.altKey)) { // перенос усередині комірки
+      e.preventDefault();
+      input.setRangeText('\n', input.selectionStart, input.selectionEnd, 'end');
+    } else if (e.key === 'Enter') { e.preventDefault(); _ssCommitEdit(); back(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); _ssCancelEdit(); back(); }
+    else if (e.key === 'Tab') {
       e.preventDefault();
       _ssCommitEdit();
-      // Move to next cell
-      const nextCol = e.shiftKey ? col - 1 : col + 1;
-      if (nextCol >= 0 && nextCol < _ssColCount) {
-        const nextTd = document.querySelector(`td.ss-cell-td[data-row="${row}"][data-col="${nextCol}"]`);
-        if (nextTd) _ssStartEditing(nextTd);
-      }
+      _ssMove(0, e.shiftKey ? -1 : 1);
+      const next = _ssCellAt(_ssSel.row, _ssSel.col);
+      if (next && _ssSel.col !== col) _ssStartEditing(next);
     }
   });
 }
@@ -829,104 +711,49 @@ function _ssStartEditing(td) {
 function _ssCommitEdit() {
   if (!_ssEditingCell) return;
   const { row, col, input, td } = _ssEditingCell;
-  const newVal = input.value;
   _ssEditingCell = null;
-
-  const entry = _ssCurrentEntry;
-  if (!entry) { td.textContent = newVal; return; }
-
-  const delim = entry._xlsxDelim || entry._csvDelim || ',';
-  const fields = _splitCsvLine(entry.text[row] || '', delim);
-  while (fields.length <= col) fields.push('');
-
-  const oldVal = fields[col];
-  fields[col] = newVal;
-
-  // Update display
-  td.textContent = newVal;
-  if (td.contains(input)) td.removeChild(input);
-
-  if (newVal !== oldVal) {
-    entry.text[row] = fields.map(f => _csvQuoteField(f, delim)).join(delim);
-    entry.dirty = true;
-    entry._invalidateCaches();
-    // Update cached parsed row
-    _ssRows[row] = fields;
-    if (entry._xlsxSheets && entry._xlsxCurrentSheet) {
-      entry._xlsxSheets[entry._xlsxCurrentSheet] = [...entry.text];
-    }
-    updateMeta();
-    updateEditorDirtyVisual();
-  }
+  _ssFillCell(td, input.value);
+  _ssWriteCell(row, col, input.value);
+  _ssShowCell();
 }
 
 function _ssCancelEdit() {
   if (!_ssEditingCell) return;
-  const { td, input } = _ssEditingCell;
-  const row = parseInt(input.dataset.row, 10);
-  const col = parseInt(input.dataset.col, 10);
+  const { td, row, col } = _ssEditingCell;
   _ssEditingCell = null;
-  td.textContent = (_ssRows[row] || [])[col] || '';
-  if (td.contains(input)) td.removeChild(input);
+  _ssFillCell(td, (_ssRows[row] || [])[col] || '');
 }
 
 // ── Column width computation (canvas-based, no DOM queries) ────────
 
-function _computeColWidths(rows, colCount, hasHeaders, thead) {
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
+function _computeColWidths(rows, cols, hasHeaders) {
+  const ctx = document.createElement('canvas').getContext('2d');
+  const MIN = 60, MAX = 560, PAD = 30, ROW_NUM_W = 50;
+  const family = getComputedStyle(document.getElementById('ss-table')).fontFamily;
+  const widths = [];
 
-  const MIN_COL_W = 60;
-  const MAX_COL_W = 800;
-  const PAD = 30;
-  const colWidths = new Array(colCount).fill(MIN_COL_W);
-
-  // Headers
-  ctx.font = 'bold 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
-  const thCells = thead.querySelectorAll('th:not(.ss-row-num)');
-  thCells.forEach((th, i) => {
-    if (i < colCount) {
-      colWidths[i] = Math.max(colWidths[i], ctx.measureText(th.textContent).width + PAD);
-    }
-  });
+  ctx.font = `600 12px ${family}`;
+  for (const c of cols) widths[c] = Math.max(MIN, ctx.measureText(_ssColName(c)).width + PAD);
 
   // Sample data (up to 200 rows, evenly spaced for large files)
-  ctx.font = '13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
-  const startRow = hasHeaders ? 1 : 0;
-  const dataLen = rows.length - startRow;
-  const sampleCount = Math.min(dataLen, 200);
-  const step = sampleCount < dataLen ? Math.floor(dataLen / sampleCount) : 1;
-  for (let s = 0; s < sampleCount; s++) {
-    const r = startRow + s * step;
-    if (r >= rows.length) break;
-    const row = rows[r];
-    for (let c = 0; c < colCount && c < row.length; c++) {
-      const w = ctx.measureText(row[c] || '').width + PAD;
-      if (w > colWidths[c]) colWidths[c] = w;
+  ctx.font = `13px ${family}`;
+  const start = hasHeaders ? 1 : 0;
+  const step = Math.max(1, Math.floor((rows.length - start) / 200));
+  for (let r = start; r < rows.length; r += step) {
+    for (const c of cols) {
+      const text = rows[r][c];
+      if (!text || widths[c] >= MAX) continue;
+      for (const line of text.split('\n')) widths[c] = Math.max(widths[c], ctx.measureText(line.slice(0, 400)).width + PAD);
     }
   }
-
-  // Clamp
-  for (let c = 0; c < colCount; c++) {
-    colWidths[c] = Math.min(Math.max(Math.ceil(colWidths[c]), MIN_COL_W), MAX_COL_W);
-  }
+  for (const c of cols) widths[c] = Math.min(Math.ceil(widths[c]), MAX);
 
   // Fill viewport
-  const scrollContainer = document.querySelector('.ss-scroll');
-  const viewW = scrollContainer ? scrollContainer.clientWidth : 800;
-  const ROW_NUM_W = 50;
-  let totalDataW = colWidths.reduce((s, w) => s + w, 0);
-  const totalW = ROW_NUM_W + totalDataW;
-  if (totalW < viewW && totalDataW > 0) {
-    const extra = viewW - totalW - 2;
-    for (let c = 0; c < colCount; c++) {
-      colWidths[c] += Math.floor(extra * (colWidths[c] / totalDataW));
-    }
-    const remainder = (viewW - 2) - ROW_NUM_W - colWidths.reduce((s, w) => s + w, 0);
-    if (remainder > 0 && colCount > 0) colWidths[colCount - 1] += remainder;
-  }
-
-  return colWidths;
+  const viewW = document.querySelector('.ss-scroll').clientWidth;
+  const total = cols.reduce((sum, c) => sum + widths[c], 0);
+  const extra = viewW - ROW_NUM_W - total - 2;
+  if (extra > 0) for (const c of cols) widths[c] += Math.floor(extra * widths[c] / total);
+  return widths;
 }
 
 function _applyColWidths() {
@@ -941,14 +768,14 @@ function _applyColWidths() {
   colNum.style.width = ROW_NUM_W + 'px';
   colgroup.appendChild(colNum);
 
-  for (let c = 0; c < _ssColCount; c++) {
+  for (const c of _ssCols) {
     const col = document.createElement('col');
     col.style.width = (_ssColWidths[c] || 60) + 'px';
     colgroup.appendChild(col);
   }
   table.insertBefore(colgroup, table.firstChild);
 
-  const totalDataW = _ssColWidths.reduce((s, w) => s + w, 0);
+  const totalDataW = _ssCols.reduce((s, c) => s + _ssColWidths[c], 0);
   const scrollContainer = document.querySelector('.ss-scroll');
   const viewW = scrollContainer ? scrollContainer.clientWidth : 800;
   table.style.width = Math.max(ROW_NUM_W + totalDataW, viewW) + 'px';
@@ -964,11 +791,7 @@ function _initSsResizeHandles() {
   table.querySelectorAll('.ss-resize-handle').forEach(h => h.remove());
   if (ths.length < 2) return;
 
-  // Also init cell click events (event delegation)
-  _initSsCellEvents();
-
   for (let i = 1; i < ths.length; i++) {
-    ths[i].style.position = 'relative';
     const handle = document.createElement('div');
     handle.className = 'ss-resize-handle';
     ths[i].appendChild(handle);
@@ -993,7 +816,7 @@ function _initSsResizeHandles() {
         const dx = ev.clientX - startX;
         const newW = Math.max(40, startW + dx);
         col.style.width = newW + 'px';
-        _ssColWidths[i - 1] = newW;
+        _ssColWidths[_ssCols[i - 1]] = newW;
         // Recalc total width
         let total = 50; // ROW_NUM_W
         for (let c = 1; c < cols.length; c++) total += parseFloat(cols[c].style.width) || 0;
@@ -1072,57 +895,20 @@ async function openTxtFile(filePath) {
     return;
   }
 
-  // Read file with encoding detection
-  let lines, detectedEnc, csvDelim;
-  const ext = nodePath.extname(filePath).toLowerCase();
-  const isCsv = _CSV_EXTS.includes(ext);
-
+  let file;
   try {
-    if (isCsv && _computeWorker) {
-      // Offload CSV parsing (encoding detection + FSM parse) to worker thread
-      const tmpEntry = { file: nodePath.basename(filePath), filePath };
-      const fmt = _getCsvFormat(tmpEntry);
-      const delimiter = (fmt && fmt.delimiter) || (ext === '.tsv' ? '\t' : null);
-      const msg = await sendToComputeWorker({ type: 'parse-csv', filePath, delimiter });
-      if (!msg.ok) throw new Error(msg.error);
-      lines = msg.lines;
-      detectedEnc = { encoding: msg.encoding };
-      csvDelim = msg.delimiter;
-    } else {
-      // Main thread: read + parse
-      const buf = fs.readFileSync(filePath);
-      detectedEnc = _detectEncoding(buf);
-      const raw = _decodeBuffer(buf, detectedEnc);
-
-      if (isCsv) {
-        const normalized = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-        const tmpEntry = { file: nodePath.basename(filePath), filePath };
-        const fmt = _getCsvFormat(tmpEntry);
-        csvDelim = (fmt && fmt.delimiter) || (ext === '.tsv' ? '\t' : _detectCsvDelimiterFromText(normalized));
-        const rows = _parseCsvFull(normalized, csvDelim);
-        lines = _rowsToLines(rows, csvDelim);
-      } else {
-        lines = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
-        if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-      }
-    }
+    file = await host.readText(filePath, (_getCsvFormat({ file: nodePath.basename(filePath), filePath }) || {}).delimiter);
   } catch (e) {
     showInfo('Помилка', `Не вдалося прочитати файл:\n${e.message}`);
     return;
   }
+  const { lines } = file;
 
   const idx = state.entries.length;
-  const entry = new TxtEntry(filePath, lines, idx);
+  const entry = _makeTextEntry(filePath, file, idx);
   entry.file = nodePath.basename(filePath);
   entry.external = true;
   entry.externalDir = nodePath.basename(nodePath.dirname(filePath));
-  entry._encoding = detectedEnc.encoding;
-
-  // CSV metadata
-  if (isCsv) {
-    entry._csvDelim = csvDelim;
-    entry._isCsv = true;
-  }
 
   state.entries.push(entry);
 
@@ -1140,8 +926,7 @@ async function loadJson(filePath) {
   setStatus('Завантаження...');
   let data;
   try {
-    const raw = await fs.promises.readFile(filePath, 'utf-8');
-    data = JSON.parse(raw);
+    data = JSON.parse(await host.call('read_raw', { path: filePath }));
   } catch (e) {
     showInfo('Помилка', `Не вдалося прочитати файл:\n${e.message}`);
     return;
@@ -1247,24 +1032,19 @@ async function saveFileAs() {
       // Save current file to a new location
       const entry = state.entries[state.currentIndex];
       if (!entry) return;
-      const filePath = await ipcRenderer.invoke('dialog:save-file', entry.filePath || entry.file);
+      const filePath = await host.dialog('save-file', entry.filePath || entry.file);
       if (!filePath) return;
       const content = entry.text.join('\n') + '\n';
-      const enc = entry._encoding || _ENC_UTF8;
-      if (enc === _ENC_UTF8) {
-        await fs.promises.writeFile(filePath, content, 'utf-8');
-      } else {
-        await fs.promises.writeFile(filePath, _encodeString(content, enc));
-      }
+      await _writeEntryText(entry, filePath, content);
       setStatus(`Збережено як: ${filePath}  (${timeStr()})`);
       return;
     }
     if (state.appMode === 'jojo') {
-      const filePath = await ipcRenderer.invoke('dialog:save-file', state.filePath);
+      const filePath = await host.dialog('save-file', state.filePath);
       if (filePath) { state.filePath = filePath; await saveJoJoJson(); }
       return;
     }
-    const filePath = await ipcRenderer.invoke('dialog:save-file', state.filePath);
+    const filePath = await host.dialog('save-file', state.filePath);
     if (filePath) {
       state.filePath = filePath;
       await writeJson(filePath);
@@ -1274,9 +1054,10 @@ async function saveFileAs() {
 
 async function writeJson(filePath, silent = false) {
   backupBeforeSave([filePath]);
-  let data;
+  let blob;
+  const saved = state.entries.map(e => [e, _snapshot(e.text), _snapshot(e.speakers)]);
   try {
-    data = state.entries.map(e => e.buildData());
+    blob = JSON.stringify(state.entries.map(e => e.buildData()), null, 2) + '\n';
   } catch (e) {
     if (!silent) await showInfo('Помилка', `Серіалізація JSON не вдалася:\n${e.message}`);
     return;
@@ -1285,13 +1066,13 @@ async function writeJson(filePath, silent = false) {
   logVersion(filePath);
 
   try {
-    await ioSerializeWriteJSON(filePath, data);
+    await host.writeText(filePath, blob);
   } catch (e) {
     if (!silent) await showInfo('Помилка', `Запис файлу не вдався:\n${e.message}`);
     return;
   }
 
-  for (const e of state.entries) e.markSaved();
+  for (const [e, text, speakers] of saved) _markSaved(e, text, speakers);
   invalidateDupMap();
   forceVirtualRender();
   updateMeta();
@@ -1314,7 +1095,7 @@ async function openTxtDirectory() {
   _dialogBusy = true;
   try {
     if (!(await confirmDiscardAll())) return;
-    const folder = await ipcRenderer.invoke('dialog:open-folder');
+    const folder = await host.dialog('open-folder');
     if (folder) loadTxtDirectory(folder);
   } finally { _dialogBusy = false; }
 }
@@ -1324,27 +1105,17 @@ function getOtherExtensions() {
   return raw.split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(Boolean).map(e => e.startsWith('.') ? e : '.' + e);
 }
 
-function collectFilesRecursive(dirPath, exts) {
-  const result = [];
-  const items = fs.readdirSync(dirPath, { withFileTypes: true });
-  for (const item of items) {
-    const fullPath = nodePath.join(dirPath, item.name);
-    if (item.isDirectory()) {
-      result.push(...collectFilesRecursive(fullPath, exts));
-    } else if (exts.some(ext => item.name.toLowerCase().endsWith(ext))) {
-      result.push(fullPath);
-    }
-  }
-  return result;
-}
-
 async function loadTxtDirectory(dirPath) {
   if (isWelcomeVisible()) hideWelcomeScreen();
   setStatus('Завантаження...');
   const exts = getOtherExtensions();
+  const delimiters = {};
+  for (const [ext, fmt] of Object.entries(state.settings.csv_formats || {})) {
+    if (fmt && fmt.delimiter) delimiters[ext] = fmt.delimiter;
+  }
   let files;
   try {
-    files = collectFilesRecursive(dirPath, exts).sort();
+    files = await host.call('load_dir', { req: { path: dirPath, exts, delimiters } });
   } catch (e) {
     showInfo('Помилка', `Не вдалося прочитати директорію:\n${e.message}`);
     return;
@@ -1363,81 +1134,19 @@ async function loadTxtDirectory(dirPath) {
   dom.flatContainer.style.display = 'flex';
   dom.splitContainer.style.display = 'none';
   state.entries = [];
-  let idx = 0;
-  for (let f = 0; f < files.length; f++) {
-    const fullPath = files[f];
-    const ext = nodePath.extname(fullPath).toLowerCase();
+  const failed = [];
+  for (const file of files) {
     try {
-      if (_SPREADSHEET_EXTS.includes(ext)) {
-        // Spreadsheet: one entry per workbook, sheets via tabs
-        const wb = XLSX.readFile(fullPath, { type: 'file' });
-        const fmt = (state.settings.csv_formats || {})[ext] || {};
-        const delim = fmt.delimiter || ',';
-        const sheetNames = wb.SheetNames || [];
-        if (sheetNames.length > 0) {
-          const firstCsv = _sheetToText(wb.Sheets[sheetNames[0]], delim);
-          const lines = firstCsv.split('\n');
-          if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-          const relPath = nodePath.relative(dirPath, fullPath);
-          const entry = new TxtEntry(fullPath, lines, idx);
-          entry.file = relPath;
-          entry._xlsxSourcePath = fullPath;
-          entry._xlsxDelim = delim;
-          entry._isSpreadsheet = true;
-          entry._xlsxSheetNames = [...sheetNames];
-          entry._xlsxCurrentSheet = sheetNames[0];
-          if (sheetNames.length > 1) {
-            entry._xlsxSheets = {};
-            for (const sn of sheetNames) {
-              const csv = _sheetToText(wb.Sheets[sn], delim);
-              const sl = csv.split('\n');
-              if (sl.length > 0 && sl[sl.length - 1] === '') sl.pop();
-              entry._xlsxSheets[sn] = sl;
-            }
-          }
-          state.entries.push(entry);
-          idx++;
-        }
-      } else {
-        const buf = await fs.promises.readFile(fullPath);
-        const detectedEnc = _detectEncoding(buf);
-        const rawText = _decodeBuffer(buf, detectedEnc);
-        const isCsv = _CSV_EXTS.includes(ext);
-        let lines;
-
-        if (isCsv) {
-          // FSM parser for CSV — handles multiline quoted fields
-          const normalized = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-          const csvFmt = (state.settings.csv_formats || {})[ext] || {};
-          const delim = csvFmt.delimiter || (ext === '.tsv' ? '\t' : _detectCsvDelimiterFromText(normalized));
-          const rows = _parseCsvFull(normalized, delim);
-          lines = _rowsToLines(rows, delim);
-        } else {
-          lines = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
-          if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-        }
-
-        const relPath = nodePath.relative(dirPath, fullPath);
-        const entry = new TxtEntry(fullPath, lines, idx);
-        entry.file = relPath;
-        entry._encoding = detectedEnc.encoding;
-        // CSV metadata
-        if (isCsv) {
-          const csvFmt = (state.settings.csv_formats || {})[ext] || {};
-          const raw = lines.join('\n');
-          entry._csvDelim = csvFmt.delimiter || (ext === '.tsv' ? '\t' : _detectCsvDelimiterFromText(raw));
-          entry._isCsv = true;
-        }
-        state.entries.push(entry);
-        idx++;
-      }
+      if (file.error) throw new Error(file.error);
+      const idx = state.entries.length;
+      const entry = file.spreadsheet
+        ? await _makeSpreadsheetEntry(file.path, idx)
+        : _makeTextEntry(file.path, file, idx);
+      entry.file = file.rel;
+      state.entries.push(entry);
     } catch (e) {
-      console.error(`Failed to read ${fullPath}:`, e);
-    }
-    // Yield to UI every 50 files
-    if (f % 50 === 49) {
-      setStatus(`Завантаження файлів: ${f + 1} / ${files.length}...`);
-      await new Promise(r => setTimeout(r, 0));
+      failed.push(file.rel);
+      logError('loadTxtDirectory:' + file.path, e);
     }
   }
 
@@ -1458,15 +1167,42 @@ async function loadTxtDirectory(dirPath) {
   setTitle(`LB \u2014 ${nodePath.basename(dirPath)}/`);
   setStatus(
     `Завантажено ${state.entries.length} файлів з [${dirPath}]` +
-    (startIdx > 0 ? `  (з #${startIdx})` : '')
+    (startIdx > 0 ? `  (з #${startIdx})` : '') +
+    (failed.length > 0 ? `  ⚠ не прочитано: ${failed.length}` : '')
   );
+}
+
+// Запис триває асинхронно. Якщо за цей час запис змінили ще раз, він лишається
+// незбереженим — інакше нова правка тихо загубилася б.
+const _snapshot = (v) => Array.isArray(v) ? [...v] : v;
+const _sameText = (a, b) => Array.isArray(a) ? a.length === b.length && a.every((l, i) => l === b[i]) : a === b;
+
+function _markSaved(entry, savedText, savedSpeakers) {
+  if (_sameText(entry.text, savedText) && (!savedSpeakers || _sameText(entry.speakers, savedSpeakers))) {
+    entry.markSaved();
+    return;
+  }
+  entry.originalText = savedText;
+  if (savedSpeakers) entry.originalSpeakers = savedSpeakers;
+}
+
+async function _writeEntryText(entry, filePath, content) {
+  const wanted = entry._encoding || 'utf-8';
+  const actual = await host.writeText(filePath, content, wanted);
+  if (actual !== wanted) {
+    entry._encoding = actual;
+    showInfo('Кодування змінено',
+      `${entry.file}\n\nКодування Latin-1 не вміщує українських літер, тому файл збережено в UTF-8.`);
+  }
 }
 
 async function saveTxtSingleEntry(entry) {
   if (entry._isSpreadsheet && entry._xlsxSourcePath) {
-    let wb;
-    try { wb = XLSX.readFile(entry._xlsxSourcePath, { type: 'file' }); }
-    catch (_) { wb = XLSX.utils.book_new(); }
+    // Нова книга — лише коли файлу немає: інакше помилка читання стерла б решту вмісту
+    const wb = fs.existsSync(entry._xlsxSourcePath)
+      ? await host.readWorkbook(entry._xlsxSourcePath)
+      : XLSX.utils.book_new();
+    const saved = _snapshot(entry.text);
     const delim = entry._xlsxDelim || ',';
 
     if (entry._xlsxSheets && entry._xlsxCurrentSheet) {
@@ -1477,30 +1213,24 @@ async function saveTxtSingleEntry(entry) {
       for (const sn of (entry._xlsxSheetNames || [])) {
         const sheetLines = entry._xlsxSheets[sn];
         if (!sheetLines) continue;
-        wb.Sheets[sn] = _textToSheet(sheetLines.join('\n'), delim);
+        wb.Sheets[sn] = _linesToSheet(sheetLines, delim);
         if (!wb.SheetNames.includes(sn)) wb.SheetNames.push(sn);
       }
     } else {
       const sn = entry._xlsxCurrentSheet || (entry._xlsxSheetNames && entry._xlsxSheetNames[0]) || 'Sheet1';
-      wb.Sheets[sn] = _textToSheet(entry.text.join('\n'), delim);
+      wb.Sheets[sn] = _linesToSheet(entry.text, delim);
       if (!wb.SheetNames.includes(sn)) wb.SheetNames.push(sn);
     }
 
-    XLSX.writeFile(wb, entry._xlsxSourcePath);
-    entry.markSaved();
+    await host.writeWorkbook(wb, entry._xlsxSourcePath);
+    _markSaved(entry, saved);
     return;
   }
 
   const content = entry.text.join('\n') + '\n';
-  const enc = entry._encoding || _ENC_UTF8;
-  const tmpPath = entry.filePath + '.tmp';
-  if (enc === _ENC_UTF8) {
-    fs.writeFileSync(tmpPath, content, 'utf-8');
-  } else {
-    fs.writeFileSync(tmpPath, _encodeString(content, enc));
-  }
-  fs.renameSync(tmpPath, entry.filePath);
-  entry.markSaved();
+  const saved = _snapshot(entry.text);
+  await _writeEntryText(entry, entry.filePath, content);
+  _markSaved(entry, saved);
   invalidateDupMap();
 }
 
@@ -1515,7 +1245,6 @@ async function saveTxtFiles(silent = false) {
       await saveTxtSingleEntry(entry);
       ok++;
     } catch (e) {
-      try { fs.unlinkSync(entry.filePath + '.tmp'); } catch (e) { logError('saveTxtSingleEntry:tmpCleanup', e); }
       errs.push(`${entry.file}: ${e.message}`);
     }
   }
@@ -1546,8 +1275,7 @@ async function loadJoJoJson(filePath) {
   if (isWelcomeVisible()) hideWelcomeScreen();
   let data;
   try {
-    const raw = await fs.promises.readFile(filePath, 'utf-8');
-    data = JSON.parse(raw);
+    data = JSON.parse(await host.call('read_raw', { path: filePath }));
   } catch (e) {
     showInfo('Помилка', `Не вдалося прочитати файл:\n${e.message}`);
     return;
@@ -1590,7 +1318,7 @@ async function loadJoJoJson(filePath) {
 
 async function saveJoJoJson(silent = false) {
   if (!state.filePath) {
-    const filePath = await ipcRenderer.invoke('dialog:save-file', state.filePath);
+    const filePath = await host.dialog('save-file', state.filePath);
     if (!filePath) return;
     state.filePath = filePath;
   }
@@ -1602,13 +1330,13 @@ async function saveJoJoJson(silent = false) {
   const blob = JSON.stringify(arr, null, 2);
 
   try {
-    fs.writeFileSync(state.filePath, blob + '\n', 'utf-8');
+    await host.writeText(state.filePath, blob + '\n');
   } catch (e) {
     if (!silent) await showInfo('Помилка', `Запис файлу не вдався:\n${e.message}`);
     return;
   }
 
-  for (const e of state.entries) e.markSaved();
+  if (state.entries.length > 0) _markSaved(state.entries[0], text);
   invalidateDupMap();
   forceVirtualRender();
   updateMeta();
@@ -1664,7 +1392,7 @@ async function saveProject() {
   if (_dialogBusy) return;
   _dialogBusy = true;
   try {
-    const savePath = await ipcRenderer.invoke('dialog:save-project', defaultName);
+    const savePath = await host.dialog('save-project', defaultName);
     if (!savePath) return;
     fs.writeFileSync(savePath, JSON.stringify(proj, null, 2), 'utf-8');
     setStatus(`Проєкт збережено: ${nodePath.basename(savePath)}`);
@@ -1678,7 +1406,7 @@ async function openProject() {
   _dialogBusy = true;
   let projPath;
   try {
-    projPath = await ipcRenderer.invoke('dialog:open-project');
+    projPath = await host.dialog('open-project');
     if (!projPath) return;
   } finally { _dialogBusy = false; }
   await openProjectFromPath(projPath);
@@ -1739,11 +1467,11 @@ async function loadProjectTxt(proj) {
       continue;
     }
     try {
-      const raw = await fs.promises.readFile(fullPath, 'utf-8');
-      const lines = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
-      if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
       const idx = state.entries.length;
-      const entry = new TxtEntry(fullPath, lines, idx);
+      const isSheet = _SPREADSHEET_EXTS.includes(nodePath.extname(fullPath).toLowerCase());
+      const entry = isSheet
+        ? await _makeSpreadsheetEntry(fullPath, idx)
+        : _makeTextEntry(fullPath, await host.readText(fullPath, (_getCsvFormat({ file: nodePath.basename(fullPath), filePath: fullPath }) || {}).delimiter), idx);
       entry.file = item.displayName || nodePath.basename(fullPath);
       entry.external = true;
       entry.externalDir = nodePath.basename(nodePath.dirname(fullPath));
@@ -1812,13 +1540,13 @@ async function loadProjectIshin(proj) {
 function exportClipboard() {
   if (state.currentIndex < 0) return;
   const entry = state.entries[state.currentIndex];
-  clipboard.writeText((state.appMode === 'other' || state.appMode === 'jojo') ? entry.toFlat() : entry.toFlat(state.useSeparator));
+  host.writeClipboard((state.appMode === 'other' || state.appMode === 'jojo') ? entry.toFlat() : entry.toFlat(state.useSeparator));
   setStatus('Скопійовано в буфер.');
 }
 
-function importClipboard() {
+async function importClipboard() {
   if (state.currentIndex < 0) return;
-  const text = clipboard.readText();
+  const text = await host.readClipboard();
   if (!text) { setStatus('Буфер порожній.'); return; }
   if (state.splitMode && state.appMode === 'ishin') _monacoText.setValue(text);
   else _monacoFlat.setValue(text);
@@ -1829,7 +1557,7 @@ async function exportFile() {
   if (state.currentIndex < 0) return;
   const entry = state.entries[state.currentIndex];
   const defaultName = entry.file ? entry.file.replace(/\.[^.]+$/, '.txt') : 'export.txt';
-  const filePath = await ipcRenderer.invoke('dialog:save-txt', defaultName);
+  const filePath = await host.dialog('save-txt', defaultName);
   if (!filePath) return;
   try {
     fs.writeFileSync(filePath, (state.appMode === 'other' || state.appMode === 'jojo') ? entry.toFlat() : entry.toFlat(state.useSeparator), 'utf-8');
@@ -1839,7 +1567,7 @@ async function exportFile() {
 
 async function importFile() {
   if (state.currentIndex < 0) return;
-  const filePath = await ipcRenderer.invoke('dialog:open-txt');
+  const filePath = await host.dialog('open-txt');
   if (!filePath) return;
   try {
     const text = fs.readFileSync(filePath, 'utf-8');
@@ -1859,7 +1587,7 @@ async function batchExport() {
   ]);
   if (!format) return;
 
-  const folder = await ipcRenderer.invoke('dialog:open-folder');
+  const folder = await host.dialog('open-folder');
   if (!folder) return;
 
   let ok = 0;
@@ -1883,7 +1611,9 @@ async function batchExport() {
       } else {
         content = (state.appMode === 'other' || state.appMode === 'jojo') ? entry.toFlat() : entry.toFlat(state.useSeparator);
       }
-      fs.writeFileSync(nodePath.join(folder, name), content, 'utf-8');
+      const target = nodePath.join(folder, name);
+      fs.mkdirSync(nodePath.dirname(target));
+      fs.writeFileSync(target, content);
       ok++;
     } catch (e) { errs.push(`${name}: ${e.message}`); }
   }
@@ -1903,7 +1633,7 @@ async function batchImport() {
   ]);
   if (!format) return;
 
-  const folder = await ipcRenderer.invoke('dialog:open-folder');
+  const folder = await host.dialog('open-folder');
   if (!folder) return;
 
   let ok = 0;
@@ -1976,4 +1706,4 @@ function showDiff() {
     original = entry.originalText.join('\n');
     current = _monacoFlat.getValue();
   } else {
-    const visOrigSp = entry.visibleOriginalSpeakers();
+    const visOrigSp = entry.visibleOriginalSpeakers();

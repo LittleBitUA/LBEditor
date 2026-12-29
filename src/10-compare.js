@@ -32,44 +32,6 @@
   return { htmlA, htmlB };
 }
 
-function buildSideBySideDiff(linesA, linesB) {
-  const edits = myersDiff(linesA, linesB);
-  const rows = [];
-  for (const edit of edits) {
-    if (edit.type === 'equal') {
-      rows.push({
-        left:  { num: edit.aIdx + 1, html: escHtml(linesA[edit.aIdx]), type: 'equal' },
-        right: { num: edit.bIdx + 1, html: escHtml(linesB[edit.bIdx]), type: 'equal' }
-      });
-    } else if (edit.type === 'delete') {
-      rows.push({
-        left:  { num: edit.aIdx + 1, html: escHtml(linesA[edit.aIdx]), type: 'delete' },
-        right: { num: '', html: '', type: 'empty' }
-      });
-    } else if (edit.type === 'insert') {
-      rows.push({
-        left:  { num: '', html: '', type: 'empty' },
-        right: { num: edit.bIdx + 1, html: escHtml(linesB[edit.bIdx]), type: 'insert' }
-      });
-    }
-  }
-  // Merge adjacent delete+insert into 'changed' with char-level diff
-  for (let i = 0; i < rows.length - 1; i++) {
-    if (rows[i].left.type === 'delete' && rows[i].right.type === 'empty' &&
-        rows[i + 1].left.type === 'empty' && rows[i + 1].right.type === 'insert') {
-      const la = linesA[rows[i].left.num - 1];
-      const lb = linesB[rows[i + 1].right.num - 1];
-      const cd = charDiff(la, lb);
-      rows[i] = {
-        left:  { num: rows[i].left.num, html: cd.htmlA, type: 'changed' },
-        right: { num: rows[i + 1].right.num, html: cd.htmlB, type: 'changed' }
-      };
-      rows.splice(i + 1, 1);
-    }
-  }
-  return rows;
-}
-
 // ── Compare modal state ──
 let _compareDiffs = [];
 let _compareDiffIdx = -1;
@@ -84,14 +46,12 @@ async function showCompareModal(idxA, idxB) {
   const linesA = textA.split('\n');
   const linesB = textB.split('\n');
 
-  // Offload diff computation to worker thread
   let rows;
   try {
-    const result = await sendToComputeWorker({ type: 'diff', linesA, linesB });
-    rows = result.rows;
-  } catch (_) {
-    // Fallback: compute on main thread
-    rows = buildSideBySideDiff(linesA, linesB);
+    rows = await host.call('diff_lines', { a: linesA, b: linesB });
+  } catch (e) {
+    showInfo('Помилка', 'Не вдалося порівняти:\n' + e.message);
+    return;
   }
 
   // Titles
@@ -335,30 +295,6 @@ function loadMigrateDirSlot(key, dirPath) {
     !(_migrate.oldDir && _migrate.newDir && _migrate.uaDir);
 }
 
-function migrateTexts(oldLines, newLines, uaLines) {
-  const oldMap = new Map();
-  for (let i = 0; i < oldLines.length; i++) {
-    const line = oldLines[i];
-    if (!oldMap.has(line)) oldMap.set(line, []);
-    oldMap.get(line).push(i);
-  }
-
-  const result = [];
-  let matched = 0, unmatched = 0;
-  for (let j = 0; j < newLines.length; j++) {
-    const indices = oldMap.get(newLines[j]);
-    if (indices && indices.length > 0) {
-      const oldIdx = indices.shift();
-      result.push({ text: uaLines[oldIdx] !== undefined ? uaLines[oldIdx] : newLines[j], matched: true });
-      matched++;
-    } else {
-      result.push({ text: newLines[j], matched: false });
-      unmatched++;
-    }
-  }
-  return { result, matched, unmatched, total: newLines.length };
-}
-
 async function runMigration() {
   if (_migrate.mode === 'dir') return runMigrationDir();
 
@@ -367,19 +303,15 @@ async function runMigration() {
   document.getElementById('migrate-run').disabled = true;
   document.getElementById('migrate-stats').textContent = 'Обробка...';
 
-  let result, matched, unmatched, total;
+  let r;
   try {
-    // Try worker thread first
-    const msg = await sendToComputeWorker({
-      type: 'migrate-file',
-      oldPath: _migrate.oldPath, newPath: _migrate.newPath, uaPath: _migrate.uaPath,
-    });
-    if (!msg.ok) throw new Error(msg.error);
-    ({ result, matched, unmatched, total } = msg);
-  } catch (_) {
-    // Fallback: compute on main thread
-    ({ result, matched, unmatched, total } = migrateTexts(_migrate.oldLines, _migrate.newLines, _migrate.uaLines));
+    r = await host.call('migrate_file', { old: _migrate.oldPath, new: _migrate.newPath, ua: _migrate.uaPath });
+  } catch (e) {
+    document.getElementById('migrate-stats').textContent = 'Помилка: ' + e.message;
+    document.getElementById('migrate-run').disabled = false;
+    return;
   }
+  const { result, matched, unmatched, total } = r;
 
   _migrate.result = result;
   document.getElementById('migrate-run').disabled = false;
@@ -407,40 +339,17 @@ async function runMigrationDir() {
   document.getElementById('migrate-run').disabled = true;
   document.getElementById('migrate-stats').textContent = 'Обробка директорій...';
 
-  let results, totalMatched, totalUnmatched, totalLines;
+  let r;
   try {
-    // Offload entire dir migration to worker thread
-    const msg = await sendToComputeWorker({
-      type: 'migrate-dir',
-      oldDir: _migrate.oldDir, newDir: _migrate.newDir, uaDir: _migrate.uaDir,
-      newFiles: _migrate.newFiles,
+    r = await host.call('migrate_dir', {
+      old: _migrate.oldDir, new: _migrate.newDir, ua: _migrate.uaDir, names: _migrate.newFiles,
     });
-    if (!msg.ok) throw new Error(msg.error);
-    ({ results, totalMatched, totalUnmatched, totalLines } = msg);
-  } catch (_) {
-    // Fallback: compute on main thread
-    const newFiles = _migrate.newFiles;
-    results = [];
-    totalMatched = 0; totalUnmatched = 0; totalLines = 0;
-    for (const filename of newFiles) {
-      const oldPath = nodePath.join(_migrate.oldDir, filename);
-      const newPath = nodePath.join(_migrate.newDir, filename);
-      const uaPath = nodePath.join(_migrate.uaDir, filename);
-      const newLines = readTxtLines(newPath);
-      if (fs.existsSync(oldPath) && fs.existsSync(uaPath)) {
-        const oldLines = readTxtLines(oldPath);
-        const uaLines = readTxtLines(uaPath);
-        const r = migrateTexts(oldLines, newLines, uaLines);
-        results.push({ filename, ...r, status: 'migrated' });
-        totalMatched += r.matched; totalUnmatched += r.unmatched;
-      } else {
-        results.push({ filename, result: newLines.map(t => ({ text: t, matched: false })),
-          matched: 0, unmatched: newLines.length, total: newLines.length, status: 'new' });
-        totalUnmatched += newLines.length;
-      }
-      totalLines += newLines.length;
-    }
+  } catch (e) {
+    document.getElementById('migrate-stats').textContent = 'Помилка: ' + e.message;
+    document.getElementById('migrate-run').disabled = false;
+    return;
   }
+  const { results, totalMatched, totalUnmatched, totalLines } = r;
 
   _migrate.dirResults = results;
   document.getElementById('migrate-run').disabled = false;
@@ -476,7 +385,7 @@ async function saveMigrateResult() {
   if (_migrate.mode === 'dir') return saveMigrateDirResult();
 
   if (!_migrate.result) return;
-  const filePath = await ipcRenderer.invoke('dialog:save-txt', 'migrated.txt');
+  const filePath = await host.dialog('save-txt', 'migrated.txt');
   if (!filePath) return;
   try {
     const text = _migrate.result.map(r => r.text).join('\n');
@@ -494,7 +403,7 @@ async function saveMigrateDirResult() {
     showInfo('Перенесення', 'Немає змінених файлів для збереження.');
     return;
   }
-  const outDir = await ipcRenderer.invoke('dialog:open-folder');
+  const outDir = await host.dialog('open-folder');
   if (!outDir) return;
   try {
     for (const r of changed) {
@@ -542,30 +451,14 @@ function setupMigrateModal() {
 
     slot.addEventListener('click', async () => {
       if (_migrate.mode === 'dir') {
-        const dirPath = await ipcRenderer.invoke('dialog:open-folder');
+        const dirPath = await host.dialog('open-folder');
         if (dirPath) loadMigrateSlot(key, dirPath);
       } else {
-        const filePath = await ipcRenderer.invoke('dialog:open-txt');
+        const filePath = await host.dialog('open-txt');
         if (filePath) loadMigrateSlot(key, filePath);
       }
     });
 
-    // Drag & drop on each slot
-    slot.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'copy';
-      slot.classList.add('dragover');
-    });
-    slot.addEventListener('dragleave', () => {
-      slot.classList.remove('dragover');
-    });
-    slot.addEventListener('drop', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      slot.classList.remove('dragover');
-      const file = e.dataTransfer.files[0];
-      if (file && file.path) loadMigrateSlot(key, file.path);
-    });
   }
 }
 
@@ -666,4 +559,4 @@ function getEntryAllMatchLines(entry, filt) {
     }
     searchFrom = pos + 1;
   }
-  return results;
+  return results;

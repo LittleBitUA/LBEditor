@@ -8,7 +8,8 @@ const HISTORY_LIMIT = 50;
 const DEFAULT_BACKUP_KEEP = 10;
 
 const DEFAULT_SETTINGS = {
-  theme: 'dark',
+  theme: 'glass',
+  ui_version: 2,
   font_family: 'Consolas',
   font_size: 11,
   autosave_enabled: false,
@@ -39,7 +40,8 @@ const DEFAULT_SETTINGS = {
   custom_themes: {},
   file_schemas: {},
   custom_schemas: [],
-  parse_keys: [],  // [{name, pattern, textGroup, labelGroup, color}]
+  parse_keys: [],  // [{name, pattern, textGroup, labelGroup, color, multiline}]
+  table_views: {}, // { шлях[#аркуш]: { hidden: [номери], header, count } } — лише вигляд
 };
 
 const DEFAULT_GLOSSARY = {
@@ -209,6 +211,7 @@ class Entry {
     this._schemaCacheVer = undefined;
     this._searchCache = undefined;
     this._previewCache = undefined;
+    this._tableLines = undefined;
   }
 
   visibleSpeakers() { return this.speakers.filter(s => !isSystemSpeaker(s)); }
@@ -357,6 +360,7 @@ class TxtEntry {
     this._schemaCacheVer = undefined;
     this._searchCache = undefined;
     this._previewCache = undefined;
+    this._tableLines = undefined;
   }
 
   toFlat() {
@@ -424,6 +428,7 @@ class JoJoEntry {
     this._schemaCacheVer = undefined;
     this._searchCache = undefined;
     this._previewCache = undefined;
+    this._tableLines = undefined;
   }
 
   toFlat() {
@@ -469,4 +474,4 @@ const state = {
   settings: {},
   glossary: {},           // merged (global + project)
   globalGlossary: {},     // global glossary entries
-  projectGlossary: {},    // project-specific entries
+  projectGlossary: {},    // project-specific entries

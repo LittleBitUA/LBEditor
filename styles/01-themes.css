@@ -2,7 +2,22 @@
    LB — Glass Themes
    ═══════════════════════════════════════════════════════════ */
 
-/* ─── Dark Theme (default) ─── */
+/* ─── Спільні для всіх тем ─── */
+
+:root {
+  --tag-translated: #4ade80;
+  --tag-edited: #fb923c;
+  --bookmark: #5b8def;
+  --external: #60a5fa;
+  /* Табличний вигляд писали під інші назви змінних */
+  --bg-panel: var(--bg-glass);
+  --border: var(--border-glass);
+  --fg: var(--text-primary);
+  --fg-dim: var(--text-secondary);
+  --text: var(--text-primary);
+}
+
+/* ─── Dark Theme ─── */
 
 :root, [data-theme="dark"] {
   --bg-deep: #1b1b1b;
@@ -502,4 +517,4 @@ body {
   overflow: hidden;
   height: 100vh;
   user-select: none;
-}
+}

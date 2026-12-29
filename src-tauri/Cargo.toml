@@ -1,0 +1,45 @@
+[package]
+name = "lb-editor"
+version = "2.0.0"
+edition = "2021"
+description = "LB Editor — редактор локалізації ігор"
+license = "MIT"
+
+[lib]
+name = "lb_core"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lb-editor"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["macos-private-api"] } # прозоре вікно; на інших ОС нічого не вмикає
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-clipboard-manager = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+regex = "1"
+spellbook = "0.4"
+rayon = "1"
+percent-encoding = "2"
+dirs = "6"
+ureq = { version = "2", features = ["json"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+window-vibrancy = "0.8"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
