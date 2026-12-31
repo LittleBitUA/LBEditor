@@ -3,7 +3,7 @@ name: Build & Release
 on:
   push:
     tags: ['v*']
-    branches: [rust-tauri] # лише збірка й перевірка, без релізу
+    branches: [main] # лише збірка й перевірка, без релізу
 
 permissions:
   contents: write
