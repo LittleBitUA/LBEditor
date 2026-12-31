@@ -23,7 +23,7 @@ function renderParseKeysSettings() {
     row.className = 'pk-row';
     row.innerHTML = `
       <input type="text" class="pk-name" value="${_escHtml(k.name || '')}" placeholder="Назва" title="Назва ключа (напр. voice, narration)">
-      <input type="text" class="pk-pattern" value="${_escHtml(k.pattern || '')}" placeholder="Regex-патерн" title="Regex з capture groups, напр. <voice name=&quot;([^&quot;]+)&quot;>(.+)</voice>">
+      <input type="text" class="pk-pattern" value="${_escHtml(k.pattern || '')}" placeholder="Регулярний вираз" title="Вираз із групами в дужках, напр. <voice name=&quot;([^&quot;]+)&quot;>(.+)</voice>">
       <label class="pk-multi" title="Вираз може переходити через переноси рядків"><input type="checkbox" class="pk-multiline"${libRegex.isMultiline({ regex: k.pattern || '', multiline: k.multiline }) ? ' checked' : ''}>&#x21B5;</label>
       <input type="number" class="pk-group" value="${k.textGroup || 1}" min="1" max="20" title="Номер групи тексту">
       <input type="number" class="pk-label-group" value="${k.labelGroup || 0}" min="0" max="20" title="Номер групи мітки (0 = немає)">
@@ -142,7 +142,7 @@ function showTableView() {
 
   const keys = state.settings.parse_keys || [];
   if (keys.length === 0) {
-    showInfo('Ключі парсингу', 'Спочатку додайте ключі у Налаштування → Ключі.');
+    showInfo('Ключі', 'Спершу додайте ключі у Налаштування → Ключі.');
     return;
   }
 
@@ -169,7 +169,7 @@ function showTableView() {
 
   const done = _tableEntries.filter(e => e.translation.trim()).length;
   document.getElementById('table-view-info').textContent =
-    `${_tableEntries.length} записів  ·  перекладено: ${done}/${_tableEntries.length}`;
+    `${plural(_tableEntries.length, 'запис', 'записи', 'записів')}  ·  перекладено: ${done}/${_tableEntries.length}`;
 
   renderTableBody();
   // Init resize handles after table is visible and rendered
@@ -258,7 +258,7 @@ function saveCurrentTableTranslation() {
   // Update info
   const done = _tableEntries.filter(x => x.translation.trim()).length;
   document.getElementById('table-view-info').textContent =
-    `${_tableEntries.length} записів  ·  перекладено: ${done}/${_tableEntries.length}`;
+    `${plural(_tableEntries.length, 'запис', 'записи', 'записів')}  ·  перекладено: ${done}/${_tableEntries.length}`;
 }
 
 function applyTableTranslationsToEntry() {

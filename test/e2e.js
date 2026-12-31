@@ -70,6 +70,59 @@ const body = async (T, dir) => {
     check(e.dirty && e.originalText[0] === 'перша', 'стан ' + e.dirty);
     await saveTxtSingleEntry(e);
   });
+  await step('збереження не мовчить', async () => {
+    const e = state.entries[0], real = e.filePath, status = () => dom.statusText.textContent;
+    const shown = (id) => !document.getElementById(id).classList.contains('hidden');
+    const esc = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const ctrlS = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 's', code: 'KeyS', ctrlKey: true, bubbles: true }));
+    selectEntryByIndex(0);
+    setStatus(''); ctrlS(); await until(() => status() === 'Змін немає', 'статус без змін');
+    setStatus(''); await saveAll(); check(status() === 'Змін немає', 'зберегти все без змін: ' + status());
+
+    e.filePath = p('нема такої теки/a.txt');
+    _monacoFlat.setValue('незбережене'); writeRecoveryFile();
+    for (const save of [saveFile, saveAll]) {
+      const saving = save();
+      await until(() => shown('info-overlay'), 'вікно з помилкою');
+      const said = document.getElementById('info-text').textContent;
+      check(said.includes('нема такої теки') && said.includes('Зміни лишилися'), 'текст помилки: ' + said);
+      esc(); await saving;
+      check(!shown('info-overlay') && e.dirty && text() === 'незбережене', 'правка загубилася');
+      check(status().includes('збережено') && status().includes('⚠'), 'статус помилки: ' + status());
+      check(fs.existsSync(RECOVERY_FILE), 'файл відновлення видалено');
+    }
+    await saveTxtFiles(true);
+    check(!shown('info-overlay') && status().includes('не збережено: 1'), 'автозбереження: ' + status());
+
+    // Esc на запитанні не блокує подальші «Відкрити» і «Зберегти як…»
+    const opening = openTxtDirectory();
+    await until(() => shown('modal-overlay'), 'запитання про незбережене');
+    esc(); await opening;
+    check(!_dialogBusy && e.dirty, 'вікна заблоковано після Esc');
+
+    e.filePath = real; ctrlS();
+    await until(() => !e.dirty, 'збереження після виправлення');
+    await until(() => status().startsWith('Збережено: a.txt'), 'статус: ' + status());
+    check(fs.readFileSync(real) === 'незбережене\n', 'файл на диску');
+    const log = nodePath.join(host.env.dataDir, 'editor_errors.log');
+    check(fs.readFileSync(log).includes('[save]'), 'помилки немає в журналі'); fs.unlinkSync(log);
+  });
+  await step('нижня смуга прокрутки', async () => {
+    selectEntryByIndex(0);
+    const before = text();
+    _monacoFlat.setValue('довгий рядок '.repeat(300));
+    await until(() => document.querySelector('#flat-monaco .scrollbar.horizontal.visible'), 'смуга прокрутки');
+    for (const theme of ['glass', 'dark']) {
+      applyTheme(theme); await wait(150);
+      const box = document.getElementById('flat-monaco'), slider = box.querySelector('.scrollbar.horizontal > .slider');
+      const b = box.getBoundingClientRect(), r = slider.getBoundingClientRect();
+      check(r.height >= 10 && r.width >= 20 && r.bottom <= b.bottom, theme + ': смугу обрізано, ' + r.bottom + ' > ' + b.bottom);
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      check(top === slider, theme + ': смугу перекриває ' + (top && (top.id + '.' + top.className)));
+      check(getComputedStyle(slider.parentElement).opacity === '1', theme + ': смуга прозора');
+    }
+    applyTheme('glass'); _monacoFlat.setValue(before);
+  });
   await step('пошук, статистика, часті слова, порівняння', async () => {
     dom.searchInput.value = 'bye'; refreshList();
     check(_filteredEntries.length === 1, 'пошук'); dom.searchInput.value = ''; refreshList();
@@ -109,6 +162,55 @@ const body = async (T, dir) => {
     await saveFile();
     const back = await _makeSpreadsheetEntry(p('книга.xlsx'), 0);
     check(back.text.join('|') === 'k,v|a,текст|b,"два\nрядки"' && back._xlsxSheets['Два'][0] === 'z,5', 'книга після запису: ' + JSON.stringify(back.text));
+  });
+  await step('«Зберегти як…» пише справжню книгу', async () => {
+    const e = state.entries[0], real = host.dialog, shown = (id) => !document.getElementById(id).classList.contains('hidden');
+    const saveAs = (to) => { host.dialog = async () => to; return saveFileAs(); };
+    try {
+      await saveAs(p('копія.xlsx'));
+      const copy = await _makeSpreadsheetEntry(p('копія.xlsx'), 0);
+      check(copy.text.join('|') === e.text.join('|') && copy._xlsxSheets['Два'][0] === 'z,5', 'копія книги: ' + JSON.stringify(copy.text));
+      await saveAs(p('аркуш.csv'));
+      check(fs.readFileSync(p('аркуш.csv')).startsWith('k,v\na,текст'), 'csv з книги');
+      check(dom.statusText.textContent.includes('лише аркуш «Один»'), 'статус: ' + dom.statusText.textContent);
+      await loadTxtDirectory(p('тека'));
+      selectEntryByIndex(0);
+      const saving = saveAs(p('текст.xlsx'));
+      await until(() => shown('info-overlay'), 'відмова для тексту'); _closeInfo(); await saving;
+      check(!fs.existsSync(p('текст.xlsx')), 'текст записано в .xlsx');
+    } finally { host.dialog = real; }
+  });
+  await step('закриття питає про надруковане', async () => {
+    selectEntryByIndex(0);
+    const e = state.entries[0], old = text(), asked = () => !document.getElementById('modal-overlay').classList.contains('hidden');
+    const answer = async (label) => {
+      const asking = confirmDiscardAll();
+      await until(asked, 'запитання');
+      const button = [...document.querySelectorAll('#modal-overlay button')].find(b => b.textContent === label);
+      check(button, 'немає кнопки ' + label); button.click();
+      return asking;
+    };
+    check(await confirmDiscardAll() === true && !asked(), 'питає без змін');
+    _monacoFlat.setValue('надруковане');
+    check(!e.dirty && await answer('Скасувати') === false && text() === 'надруковане', 'скасувати');
+    check(await answer('Не зберігати') === true && fs.readFileSync(e.filePath) !== 'надруковане\n', 'не зберігати');
+    check(await answer('Зберегти') === true && fs.readFileSync(e.filePath) === 'надруковане\n', 'зберегти');
+
+    const real = e.filePath, said = () => document.getElementById('power-warning-saved').textContent;
+    e.filePath = p('нема такої теки/a.txt'); _monacoFlat.setValue('ще');
+    await triggerPowerWarning(new Date());
+    check(said().startsWith('Не всі'), 'світло, не збережено: ' + said());
+    const log = nodePath.join(host.env.dataDir, 'editor_errors.log');
+    if (fs.existsSync(log)) fs.unlinkSync(log);
+    e.filePath = real;
+    await triggerPowerWarning(new Date());
+    check(said().startsWith('Усе збережено') && fs.readFileSync(real) === 'ще\n', 'світло, збережено: ' + said());
+    dismissPowerWarning();
+    _monacoFlat.setValue(old); await saveFile();
+  });
+  await step('число й слово', async () => {
+    const said = [0, 1, 2, 5, 11, 12, 21, 22, 111, 114].map(n => plural(n, 'файл', 'файли', 'файлів')).join();
+    check(said === '0 файлів,1 файл,2 файли,5 файлів,11 файлів,12 файлів,21 файл,22 файли,111 файлів,114 файлів', said);
   });
   await step('таблиця: стовпці, закріплення, комірка, підрахунок', async () => {
     state.settings.other_extensions += ' .xml';

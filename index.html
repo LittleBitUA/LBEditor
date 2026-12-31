@@ -61,7 +61,7 @@
             <h2 class="welcome-section-title">Продовжити</h2>
             <span class="welcome-head-rule"></span>
             <input type="text" id="welcome-recent-filter" class="welcome-recent-filter"
-                   placeholder="фільтр…" spellcheck="false">
+                   placeholder="Фільтр…" spellcheck="false">
           </div>
           <div class="welcome-recent-list" id="welcome-recent-list">
             <div class="welcome-empty">Немає останніх файлів</div>
@@ -158,7 +158,7 @@
             <span class="hdr-progress-rest hdr-hide-narrow" id="prog-edit-lines">&mdash;</span>
           </div>
 
-          <button class="schema-btn" id="schema-btn" title="Схема підрахунку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button>
+          <button class="schema-btn" id="schema-btn" title="Схема файлу: який текст перекладати"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></svg></button>
           <span class="meta-shortcut-hint" id="meta-hint"></span>
         </div>
 
@@ -169,9 +169,9 @@
           <button class="tb-btn tb-icon-find" id="tb-find" title="Знайти (Ctrl+F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path class="hi" d="M20.500 20.500l-5.300-5.300"/><path d="M7.800 9.300h5.400M7.800 12h3.400"/></svg></button>
           <button class="tb-btn tb-icon-replace" id="tb-replace" title="Замінити (Ctrl+H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect class="hf" x="13" y="13" width="8" height="8" rx="2"/><rect class="hi" x="13" y="13" width="8" height="8" rx="2"/><path d="M14.500 5H17a2 2 0 0 1 2 2v2.500M16.700 7.600L19 9.900l2.300-2.300M9.500 19H7a2 2 0 0 1-2-2v-2.500M7.300 16.400L5 14.100l-2.300 2.300"/></svg></button>
           <span class="tb-sep"></span>
-          <button class="tb-btn tb-icon-wrap" id="tb-wrap" title="Автоперенос тексту (Ctrl+Shift+W)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 5.500h17M3.500 18.500h5"/><path class="hi" d="M3.500 12h13.750a3.250 3.250 0 0 1 0 6.500H13M15.300 16l-2.500 2.500 2.500 2.500"/></svg></button>
+          <button class="tb-btn tb-icon-wrap" id="tb-wrap" title="Переносити довгі рядки на екрані"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 5.500h17M3.500 18.500h5"/><path class="hi" d="M3.500 12h13.750a3.250 3.250 0 0 1 0 6.500H13M15.300 16l-2.500 2.500 2.500 2.500"/></svg></button>
           <span class="tb-sep"></span>
-          <button class="tb-btn tb-icon-migrate" id="tb-migrate" title="Перенесення"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.500 20.500h-5A1.500 1.500 0 0 1 4 19V5a1.500 1.500 0 0 1 1.500-1.500H10l4 4V9"/><path d="M10 3.500V7.500h4"/><path class="hi" d="M10 15h10.500M17 11.500l3.500 3.500-3.500 3.500"/></svg></button>
+          <button class="tb-btn tb-icon-migrate" id="tb-migrate" title="Перенести переклад у нову версію тексту"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.500 20.500h-5A1.500 1.500 0 0 1 4 19V5a1.500 1.500 0 0 1 1.500-1.500H10l4 4V9"/><path d="M10 3.500V7.500h4"/><path class="hi" d="M10 15h10.500M17 11.500l3.500 3.500-3.500 3.500"/></svg></button>
           <span class="tb-sep"></span>
           <button class="tb-btn tb-icon-show-all" id="tb-show-all" title="Показати всі символи"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.500 20V4M17 20V4M19.500 4H10a4.500 4.500 0 0 0 0 9h2.500"/><circle class="hi" cx="5" cy="19" r=".6"/><circle class="hi" cx="8.500" cy="19" r=".6"/></svg></button>
           <span class="tb-sep"></span>
@@ -405,8 +405,8 @@
             <span style="color:var(--text-muted)">пт</span>
           </div>
           <div class="form-row">
-            <label>Перенос рядків:</label>
-            <label><input type="checkbox" id="set-wrap"> Увімкнено</label>
+            <label>Довгі рядки:</label>
+            <label><input type="checkbox" id="set-wrap"> Переносити на екрані</label>
           </div>
           <div class="form-row">
             <label>Візуальні ефекти:</label>
@@ -427,7 +427,7 @@
           </div>
           <div class="form-row">
             <label>Закладки:</label>
-            <label><input type="checkbox" id="set-show-bookmarks" checked> Відображати</label>
+            <label><input type="checkbox" id="set-show-bookmarks" checked> Показувати</label>
           </div>
         </div>
 
@@ -462,14 +462,14 @@
           </div>
           <div class="form-row" style="align-items:flex-start">
             <label>Кодові слова:</label>
-            <textarea id="set-code-words" rows="3" style="width:180px;resize:vertical;font-size:11px" placeholder="Одне слово/фраза на рядок" title="Рядки що збігаються з кодовими словами рахуються як перекладені"></textarea>
+            <textarea id="set-code-words" rows="3" style="width:180px;resize:vertical;font-size:11px" placeholder="Одне слово/фраза на рядок" title="Рядки, що збігаються з кодовими словами, рахуються як перекладені"></textarea>
           </div>
         </div>
 
         <!-- Tab: Ключі парсингу -->
         <div class="tab-content" data-tab="parsekeys">
           <p style="color:var(--fg-dim);font-size:11px;margin:0 0 10px;">
-            Regex-ключі для парсингу файлів у таблицю. Група тексту — номер capture group з перекладним текстом.
+            Ключ — це регулярний вираз, який розбирає файл у таблицю. Номер групи вказує, які дужки у виразі містять текст для перекладу.
           </p>
           <div id="parse-keys-list"></div>
           <button class="btn-secondary btn-sm" id="parse-keys-add" style="margin-top:8px;">+ Додати ключ</button>
@@ -478,7 +478,7 @@
         <!-- Tab: Формати -->
         <div class="tab-content" data-tab="formats">
           <p style="color:var(--fg-dim);font-size:11px;margin:0 0 10px;">
-            Налаштування форматів CSV / Excel. Роздільник за замовчуванням використовується при відкритті нових файлів.
+            Діє для файлів CSV та Excel, які ви відкриєте далі.
           </p>
           <div class="form-row">
             <label>Роздільник за замовчуванням:</label>
@@ -503,7 +503,7 @@
               <label style="font-size:12px;font-weight:600;">Роздільник для окремих файлів</label>
             </div>
             <p style="color:var(--fg-dim);font-size:11px;margin:0 0 8px;">
-              Оберіть файли зі списку та задайте їм інший роздільник. Це перевизначає роздільник за замовчуванням.
+              Для цих файлів програма візьме вказаний роздільник замість загального.
             </p>
             <div id="csv-format-overrides" style="max-height:180px;overflow-y:auto;"></div>
             <div style="display:flex;gap:6px;margin-top:8px;">
@@ -712,7 +712,7 @@
   <div id="diff-overlay" class="modal-overlay hidden">
     <div id="diff-modal" class="modal hidden">
       <div class="modal-header">
-        <h3 id="diff-title">Diff</h3>
+        <h3 id="diff-title">Порівняння зі збереженим</h3>
         <button class="modal-close" id="diff-close">&times;</button>
       </div>
       <div class="modal-body">
@@ -748,7 +748,7 @@
           </div>
         </div>
         <div id="compare-log">
-          <div class="compare-log-header" id="compare-log-toggle">Лог змін &#x25BE;</div>
+          <div class="compare-log-header" id="compare-log-toggle">Список змін &#x25BE;</div>
           <div id="compare-log-content"></div>
         </div>
       </div>
@@ -759,7 +759,7 @@
   <div id="migrate-overlay" class="modal-overlay hidden">
     <div id="migrate-modal" class="modal hidden">
       <div class="modal-header">
-        <h3>Перенесення</h3>
+        <h3>Перенесення перекладу</h3>
         <button class="modal-close" id="migrate-close">&times;</button>
       </div>
       <div class="modal-body">
@@ -995,21 +995,21 @@
             <div class="stats-row" style="opacity:0.6"><span>Нейтральних (числа, теги):</span><span id="st-neutral-lines" class="stats-val">—</span></div>
           </div>
           <div class="stats-section stats-ua">
-            <div class="stats-section-title">🇺🇦 Українська</div>
+            <div class="stats-section-title">Українська</div>
             <div class="stats-row"><span>Рядків:</span><span id="st-ua-lines" class="stats-val">—</span></div>
             <div class="stats-row"><span>Слів:</span><span id="st-ua-words" class="stats-val">—</span></div>
             <div class="stats-row"><span>Символів:</span><span id="st-ua-chars" class="stats-val">—</span></div>
             <div class="stats-row stats-pct-row"><span>Готовність:</span><span id="st-ua-pct" class="stats-val stats-pct">—</span></div>
           </div>
           <div class="stats-section stats-en">
-            <div class="stats-section-title">🇬🇧 Англійська / Інше</div>
+            <div class="stats-section-title">Англійська та інше</div>
             <div class="stats-row"><span>Рядків:</span><span id="st-en-lines" class="stats-val">—</span></div>
             <div class="stats-row"><span>Слів:</span><span id="st-en-words" class="stats-val">—</span></div>
             <div class="stats-row"><span>Символів:</span><span id="st-en-chars" class="stats-val">—</span></div>
             <div class="stats-row stats-pct-row"><span>Залишилось:</span><span id="st-en-pct" class="stats-val stats-pct-en">—</span></div>
           </div>
           <div class="stats-section stats-edit">
-            <div class="stats-section-title">✎ Редагування</div>
+            <div class="stats-section-title">Редагування</div>
             <div class="stats-row"><span>Файлів зредаговано:</span><span id="st-edit-files" class="stats-val">—</span></div>
             <div class="stats-row"><span>Рядків зредаговано:</span><span id="st-edit-lines" class="stats-val">—</span></div>
             <div class="stats-row stats-pct-row"><span>Готовність:</span><span id="st-edit-pct" class="stats-val stats-pct-edit">—</span></div>
@@ -1026,7 +1026,7 @@
   <div id="schema-overlay" class="modal-overlay hidden">
     <div id="schema-modal" class="modal hidden" style="max-width:520px;">
       <div class="modal-header">
-        <h3>Схема підрахунку</h3>
+        <h3>Схема файлу</h3>
         <button class="modal-close" id="schema-close">&times;</button>
       </div>
       <div class="modal-body">
@@ -1059,7 +1059,7 @@
               <input type="text" id="schema-custom-regex" placeholder="^[^=]+=(.*)$" style="font-family:monospace">
             </div>
             <div class="schema-custom-row">
-              <label>Capture group:</label>
+              <label>Номер групи:</label>
               <input type="number" id="schema-custom-group" value="1" min="0" max="9" style="width:60px">
             </div>
             <label class="schema-custom-multi" title="Шукати в усьому тексті, а не в кожному рядку окремо. \n у виразі — перенос">
@@ -1235,7 +1235,7 @@
   <div id="wrap-overlay" class="modal-overlay hidden">
     <div id="wrap-modal" class="modal hidden">
       <div class="modal-header">
-        <h3>Автоперенесення тексту</h3>
+        <h3>Розбити на рядки</h3>
         <button class="modal-close" id="wrap-close">&times;</button>
       </div>
       <div class="modal-body">
@@ -1273,11 +1273,9 @@
   <div id="power-warning-overlay" class="power-warning-overlay hidden">
     <div class="power-warning-panel">
       <div class="power-warning-icon">&#x26A1;</div>
-      <h2 class="power-warning-title">Увага!</h2>
+      <h2 class="power-warning-title">Можуть вимкнути світло</h2>
       <p class="power-warning-text">
-        Зараз <span id="power-warning-time"></span> — от-от можливо мають вимкнути світло.<br>
-        Усі зміни щойно збережено автоматично.<br><br>
-        Рекомендуємо вимкнути пристрій для безпеки.
+        Зараз <span id="power-warning-time"></span>. <span id="power-warning-saved"></span>
       </p>
       <button class="btn-primary" id="power-warning-dismiss">Зрозуміло</button>
     </div>
@@ -1330,30 +1328,30 @@
   <!-- Entry context menu -->
   <div id="entry-context-menu" class="entry-context-menu hidden">
     <div class="ctx-item ctx-translated" id="ctx-translated">
-      <span class="ctx-dot ctx-dot-translated"></span><span class="ctx-icon">&#x2714;</span> Перекладено
+      <span class="ctx-dot ctx-dot-translated"></span>Перекладено
     </div>
     <div class="ctx-item ctx-edited" id="ctx-edited">
-      <span class="ctx-dot ctx-dot-edited"></span><span class="ctx-icon">&#x270E;</span> Зредаговано
+      <span class="ctx-dot ctx-dot-edited"></span>Зредаговано
     </div>
     <div class="ctx-item ctx-no-status" id="ctx-no-status">
-      <span class="ctx-dot ctx-dot-none"></span><span class="ctx-icon">&#x25CB;</span> Без статусу
+      <span class="ctx-dot ctx-dot-none"></span>Без статусу
     </div>
-    <div class="ctx-item" id="ctx-note"><span class="ctx-icon">&#x1F4DD;</span> Примітка&#x2026;</div>
+    <div class="ctx-item" id="ctx-note">Примітка&#x2026;</div>
     <div class="ctx-sep"></div>
-    <div class="ctx-item" id="ctx-bookmark"><span class="ctx-dot ctx-dot-bookmark"></span><span class="ctx-icon">&#x2606;</span> Закладка</div>
-    <div class="ctx-item" id="ctx-entry-history"><span class="ctx-icon">&#x1F553;</span> Історія змін&#x2026;</div>
+    <div class="ctx-item" id="ctx-bookmark">Закладка</div>
+    <div class="ctx-item" id="ctx-entry-history">Історія змін&#x2026;</div>
     <div class="ctx-sep hidden" id="ctx-discard-sep"></div>
-    <div class="ctx-item ctx-danger hidden" id="ctx-discard"><span class="ctx-icon">&#x21B6;</span> Відкинути зміни</div>
-    <div class="ctx-item ctx-muted hidden" id="ctx-restore"><span class="ctx-icon">&#x21B7;</span> Повернути зміни</div>
+    <div class="ctx-item ctx-danger hidden" id="ctx-discard">Відкинути зміни</div>
+    <div class="ctx-item ctx-muted hidden" id="ctx-restore">Повернути зміни</div>
     <div class="ctx-sep" id="ctx-side-sep"></div>
-    <div class="ctx-item" id="ctx-open-side"><span class="ctx-icon">&#x2B13;</span> Відкрити збоку</div>
+    <div class="ctx-item" id="ctx-open-side">Відкрити збоку</div>
     <div class="ctx-sep" id="ctx-compare-sep"></div>
-    <div class="ctx-item" id="ctx-compare"><span class="ctx-icon">&#x21C4;</span> Порівняти&#x2026;</div>
-    <div class="ctx-item hidden" id="ctx-compare-cancel"><span class="ctx-icon">&#x2716;</span> Скасувати порівняння</div>
+    <div class="ctx-item" id="ctx-compare">Порівняти&#x2026;</div>
+    <div class="ctx-item hidden" id="ctx-compare-cancel">Скасувати порівняння</div>
     <div class="ctx-sep hidden" id="ctx-remove-sep"></div>
-    <div class="ctx-item ctx-danger hidden" id="ctx-remove-entry"><span class="ctx-icon">&#x1F5D1;</span> Видалити зі списку</div>
+    <div class="ctx-item ctx-danger hidden" id="ctx-remove-entry">Видалити зі списку</div>
     <div class="ctx-sep" id="ctx-explorer-sep"></div>
-    <div class="ctx-item" id="ctx-open-explorer"><span class="ctx-icon">&#x1F4C2;</span> Відкрити в провіднику</div>
+    <div class="ctx-item" id="ctx-open-explorer">Відкрити в провіднику</div>
   </div>
 
   <!-- Note prompt mini-dialog -->

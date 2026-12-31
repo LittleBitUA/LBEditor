@@ -60,7 +60,7 @@ const THEME_VAR_GROUPS = [
     { key: '--error', label: '\u041f\u043e\u043c\u0438\u043b\u043a\u0430', type: 'color' },
     { key: '--success', label: '\u0423\u0441\u043f\u0456\u0445', type: 'color' },
   ]},
-  { label: 'Diff', vars: [
+  { label: 'Порівняння', vars: [
     { key: '--diff-add', label: '\u0414\u043e\u0434\u0430\u043d\u043e', type: 'color' },
     { key: '--diff-del', label: '\u0412\u0438\u0434\u0430\u043b\u0435\u043d\u043e', type: 'color' },
     { key: '--diff-hunk', label: '\u0411\u043b\u043e\u043a', type: 'color' },

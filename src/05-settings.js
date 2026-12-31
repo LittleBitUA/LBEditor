@@ -386,9 +386,9 @@ function renderHistoryList(entry) {
     row.innerHTML = `
       <span class="hist-time">${timeStr}</span>
       <span class="hist-source" data-src="${rec.source}">${sourceLabels[rec.source] || rec.source}</span>
-      <span class="hist-preview">${preview} рядків</span>
+      <span class="hist-preview">${plural(preview, 'рядок', 'рядки', 'рядків')}</span>
       <span class="hist-actions">
-        <button class="hist-btn hist-diff-btn" data-idx="${i}" title="Показати diff">Diff</button>
+        <button class="hist-btn hist-diff-btn" data-idx="${i}" title="Показати, що змінилося">Порівняти</button>
         <button class="hist-btn hist-rollback" data-idx="${i}" title="Відкотити до цієї версії">Відкотити</button>
       </span>`;
     list.appendChild(row);
@@ -648,12 +648,12 @@ const CMD_COMMANDS = [
   { label: 'Зберегти все', shortcut: 'Ctrl+Alt+S', action: () => saveAll(), cat: 'Файл' },
   { label: 'Відкрити проєкт...', shortcut: '', action: () => openProject(), cat: 'Файл' },
   { label: 'Зберегти проєкт...', shortcut: '', action: () => saveProject(), cat: 'Файл' },
-  { label: 'Diff', shortcut: 'Ctrl+D', action: () => showDiff(), cat: 'Редагування' },
+  { label: 'Порівняти зі збереженим', shortcut: 'Ctrl+D', action: () => showDiff(), cat: 'Редагування' },
   { label: 'Пошук у файлі', shortcut: 'Ctrl+F', action: () => showFindDialog('find'), cat: 'Редагування' },
   { label: 'Знайти та замінити', shortcut: 'Ctrl+H', action: () => showFindDialog('replace'), cat: 'Редагування' },
   { label: 'Перейти до рядка', shortcut: 'Ctrl+L', action: () => showFindDialog('goto'), cat: 'Редагування' },
   { label: 'Роздільний режим', shortcut: 'Ctrl+T', action: () => toggleSplitMode(), cat: 'Редагування' },
-  { label: 'Автоперенесення...', shortcut: 'Ctrl+Shift+W', action: () => showWrapModal(), cat: 'Редагування' },
+  { label: 'Розбити на рядки...', shortcut: 'Ctrl+Shift+W', action: () => showWrapModal(), cat: 'Редагування' },
   { label: 'Статистика перекладу', shortcut: 'Ctrl+Shift+I', action: () => showStatsModal(), cat: 'Редагування' },
   { label: 'Відкрити словник', shortcut: 'Ctrl+G', action: () => showGlossaryModal(), cat: 'Словник' },
   { label: 'Замінити зі словника', shortcut: 'Ctrl+Shift+G', action: () => applyGlossaryToEditor(), cat: 'Словник' },

@@ -31,11 +31,11 @@ async function importGlossary() {
     const raw = fs.readFileSync(filePath, 'utf-8');
     imported = JSON.parse(raw);
     if (!imported || typeof imported !== 'object' || Array.isArray(imported)) {
-      showInfo('Помилка', 'Файл має бути JSON-об\'єктом {"ключ": "переклад"}.');
+      showInfo('Цей файл не підходить', 'Потрібен JSON вигляду {"слово": "переклад"}.');
       return;
     }
   } catch (e) {
-    showInfo('Помилка', `Не вдалося прочитати:\n${e.message}`);
+    showInfo('Не вдалося прочитати', e.message);
     return;
   }
 
@@ -76,7 +76,7 @@ async function exportGlossary() {
   const dict = getGlossaryFromTable();
   const keys = Object.keys(dict);
   if (keys.length === 0) {
-    showInfo('Експорт', 'Словник порожній — нічого експортувати.');
+    showInfo('Експорт', 'Словник порожній.');
     return;
   }
 
@@ -92,9 +92,9 @@ async function exportGlossary() {
     const sorted = {};
     for (const k of keys.sort((a, b) => a.localeCompare(b, 'uk'))) sorted[k] = dict[k];
     fs.writeFileSync(savePath, JSON.stringify(sorted, null, 2), 'utf-8');
-    setStatus(`Словник експортовано: ${keys.length} записів → ${nodePath.basename(savePath)}`);
+    setStatus(`Словник експортовано: ${plural(keys.length, 'запис', 'записи', 'записів')} → ${nodePath.basename(savePath)}`);
   } catch (e) {
-    showInfo('Помилка', `Не вдалося зберегти:\n${e.message}`);
+    showInfo('Не вдалося зберегти', e.message);
   }
 }
 
@@ -199,7 +199,7 @@ function deleteGlossaryRow() {
 }
 
 function updateGlossaryCount() {
-  document.getElementById('gloss-count').textContent = `${document.getElementById('gloss-tbody').children.length} записів`;
+  document.getElementById('gloss-count').textContent = `${plural(document.getElementById('gloss-tbody').children.length, 'запис', 'записи', 'записів')}`;
 }
 
 function filterGlossaryTable(text) {
@@ -238,12 +238,12 @@ function saveGlossaryFromModal() {
   hideGlossaryModal();
   updateHighlights();
   const label = which === 'project' ? state.projectDictName : 'Глобальний';
-  setStatus(`Словник «${label}» збережено (${Object.keys(entries).length} записів).`);
+  setStatus(`Словник «${label}» збережено (${plural(Object.keys(entries).length, 'запис', 'записи', 'записів')}).`);
 }
 
 // ─── Diff modal ─────────────────────────────────────────────
 
-function showDiffModal(original, current, title = 'Diff') {
+function showDiffModal(original, current, title = 'Порівняння') {
   const overlay = document.getElementById('diff-overlay');
   const modal = document.getElementById('diff-modal');
   document.getElementById('diff-title').textContent = title;

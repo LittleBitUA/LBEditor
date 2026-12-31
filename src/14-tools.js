@@ -45,7 +45,7 @@ async function applyGlossaryToEditor() {
   if (replacements.length === 0) { setStatus('Словник: збігів не знайдено.'); return; }
 
   const preview = replacements.map(([o, t]) => `  ${o}  \u2192  ${t}`).join('\n');
-  if ((await ask('Словник', `${replacements.length} збігів:\n\n${preview}\n\nЗамінити?`)) !== 'y') return;
+  if ((await ask('Словник', `${plural(replacements.length, 'збіг', 'збіги', 'збігів')}:\n\n${preview}\n\nЗамінити?`)) !== 'y') return;
 
   let total = 0;
   for (const [orig, trans, escaped] of replacements) {
@@ -87,7 +87,7 @@ async function applyGlossaryToEditor() {
   updateVisibleEntry(entry.index);
   updateProgress();
   _programmaticEdit = true;
-  setStatus(`Словник: замінено ${total} входжень.`);
+  setStatus(`Словник: замінено ${plural(total, 'входження', 'входження', 'входжень')}.`);
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -133,7 +133,7 @@ function hideFreqModal() {
 function renderFreqResults(results, minCount, caseSensitive, wholeLine) {
   if (results.length === 0) {
     document.getElementById('freq-result').innerHTML =
-      `<span style="color:var(--text-muted)">Не знайдено слів що повторюються ${minCount}+ разів.</span>`;
+      `<span style="color:var(--text-muted)">Не знайдено слів, що повторюються ${minCount}+ разів.</span>`;
     return;
   }
 
@@ -306,10 +306,10 @@ function freqReplaceWord(original, translation, caseSensitive, wholeLine, rowEl)
   rowEl.style.opacity = '0.5';
   const doneText = document.createElement('span');
   doneText.style.cssText = 'color:var(--success); font-size:12px;';
-  doneText.textContent = `\u2714 «${original}» \u2192 «${translation}» — ${totalReplacements} замін у ${entriesAffected} записах`;
+  doneText.textContent = `\u2714 «${original}» \u2192 «${translation}» замінено: ${totalReplacements}, записів: ${entriesAffected}`;
   rowEl.appendChild(doneText);
 
-  setStatus(`Словник: «${original}» \u2192 «${translation}» — ${totalReplacements} замін`);
+  setStatus(`Словник: «${original}» \u2192 «${translation}» замінено: ${totalReplacements}`);
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -534,7 +534,7 @@ function updateSrtCueStatus(lineNumber) {
   else if ((m.cps !== null && m.cps >= SRT_CPS_WARN) || m.maxLineLen > SRT_LINE_LEN_WARN) cls += ' srt-warn';
   el.className = cls;
   el.title = m.durationMs !== null
-    ? `Тривалість ${(m.durationMs / 1000).toFixed(2)} с · ${m.chars} символів · ${m.lineCount} ряд.\n` +
+    ? `Тривалість ${(m.durationMs / 1000).toFixed(2)} с · ${plural(m.chars, 'символ', 'символи', 'символів')} · ${m.lineCount} ряд.\n` +
       `Норма до ${SRT_CPS_WARN} зн/с, критично від ${SRT_CPS_BAD}. Рядок бажано до ${SRT_LINE_LEN_WARN} символів.`
     : 'Тайм-код не розпізнано';
 }

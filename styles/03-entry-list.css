@@ -157,7 +157,6 @@
 }
 .bm-row-del:hover { color: var(--danger, #ef4444); }
 
-.ctx-dot-bookmark { background: var(--bookmark); }
 
 /* ═══ Minimap ═══ */
 #entry-list-row {

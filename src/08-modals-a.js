@@ -59,6 +59,12 @@ function applyWordWrap(wrap) {
 //  Status bar
 // ═══════════════════════════════════════════════════════════
 
+/** «1 файл», «3 файли», «5 файлів». */
+function plural(n, one, few, many) {
+  const d = n % 10, h = n % 100;
+  return `${n} ${d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many}`;
+}
+
 function setStatus(msg) { dom.statusText.textContent = msg; }
 
 function setTitle(title) {
@@ -70,7 +76,14 @@ function setTitle(title) {
 //  Modals
 // ═══════════════════════════════════════════════════════════
 
+// Закривають відкрите вікно так, щоб той, хто на нього чекає, отримав відповідь.
+// Просто сховати вікно не можна: код, що чекає, завис би назавжди.
+let _cancelAsk = null;
+let _closeInfo = null;
+
+/** Повертає value натиснутої кнопки або null, якщо вікно закрито через Esc. */
 function ask(title, text, buttons = 'yn') {
+  if (_cancelAsk) _cancelAsk();
   return new Promise(resolve => {
     const overlay = document.getElementById('modal-overlay');
     const modal = document.getElementById('ask-modal');
@@ -86,10 +99,12 @@ function ask(title, text, buttons = 'yn') {
     };
 
     function finish(val) {
+      _cancelAsk = null;
       overlay.classList.add('hidden');
       modal.classList.add('hidden');
       resolve(val);
     }
+    _cancelAsk = () => finish(null);
 
     const btnList = Array.isArray(buttons)
       ? buttons
@@ -111,6 +126,7 @@ function ask(title, text, buttons = 'yn') {
 }
 
 function showInfo(title, text) {
+  if (_closeInfo) _closeInfo();
   return new Promise(resolve => {
     const overlay = document.getElementById('info-overlay');
     const modal = document.getElementById('info-modal');
@@ -118,10 +134,12 @@ function showInfo(title, text) {
     document.getElementById('info-text').textContent = text;
 
     function close() {
+      _closeInfo = null;
       overlay.classList.add('hidden');
       modal.classList.add('hidden');
       resolve();
     }
+    _closeInfo = close;
 
     document.getElementById('info-close').onclick = close;
     document.getElementById('info-close-btn').onclick = close;
@@ -476,7 +494,7 @@ function _setupCsvFormatsUI() {
     // Show a list of currently open CSV/spreadsheet files to choose from
     const csvEntries = state.entries.filter(e => e._isCsv || e._isSpreadsheet);
     if (csvEntries.length === 0) {
-      showInfo('Формати', 'Немає відкритих CSV/Excel файлів. Відкрийте файл спочатку.');
+      showInfo('Формати', 'Спершу відкрийте файл CSV або Excel.');
       return;
     }
     // Build a simple selection list

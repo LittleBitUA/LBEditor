@@ -29,7 +29,7 @@ async function applyChanges() {
           : '';
       await showInfo('Помилка схеми',
         'Не вдалося застосувати зміни у режимі схеми.' + srtHint + '\n\n' +
-        'Ваші правки збережено в редакторі. Спробуйте:\n' +
+        'Ваші правки лишилися в редакторі, але у файл ще не потрапили. Спробуйте:\n' +
         '• Вимкнути режим схеми (кнопка у панелі) і зберегти повний текст вручну, або\n' +
         '• Перевірити структуру файлу/схеми та повторити.');
       return;
@@ -201,7 +201,7 @@ function silentApply() {
       // the on-disk version is stale and the dirty visual stays correct.
       // The next manual applyChanges() will show the schema-error dialog.
       entry._schemaApplyFailed = true;
-      setStatus('⚠ Зміни у схема-режимі не застосовано (структура не співпадає) — скористайтесь повним файлом');
+      setStatus('⚠ Зміни не застосовано: структура файлу не збігається зі схемою. Вимкніть режим схеми');
     }
     updateVisibleEntry(entry.index);
     updateMeta();
@@ -345,7 +345,7 @@ function _applyProgress(transE, totalE, transL, totalL, editedFiles, editedLines
   const remain = tTotal - tVal;
   const remainE = totalE - transE;
   const secTrans = document.getElementById('progress-section-trans');
-  if (secTrans) secTrans.title = `Переклад: ${pct.toFixed(1)}%\nФайлів: ${transE} / ${totalE}\n${useWords ? 'Слів' : 'Рядків'}: ${tVal} / ${tTotal}\nЗалишилось: ${remainE} файлів, ${remain} ${unit}`;
+  if (secTrans) secTrans.title = `Переклад: ${pct.toFixed(1)}%\nФайлів: ${transE} / ${totalE}\n${useWords ? 'Слів' : 'Рядків'}: ${tVal} / ${tTotal}\nЗалишилось: ${plural(remainE, 'файл', 'файли', 'файлів')}, ${remain} ${unit}`;
 
   // Editing progress
   const editVal = useWords ? (editedWords || 0) : editedLines;
@@ -364,7 +364,7 @@ function _applyProgress(transE, totalE, transL, totalL, editedFiles, editedLines
   const remainEditF = totalE - editedFiles;
   const remainEditVal = editTotal - editVal;
   const secEdit = document.getElementById('progress-section-edit');
-  if (secEdit) secEdit.title = `Редагування: ${editPct.toFixed(1)}%\nФайлів: ${editedFiles} / ${totalE}\n${useWords ? 'Слів' : 'Рядків'}: ${editVal} / ${editTotal}\nЗалишилось: ${remainEditF} файлів, ${remainEditVal} ${unit}`;
+  if (secEdit) secEdit.title = `Редагування: ${editPct.toFixed(1)}%\nФайлів: ${editedFiles} / ${totalE}\n${useWords ? 'Слів' : 'Рядків'}: ${editVal} / ${editTotal}\nЗалишилось: ${plural(remainEditF, 'файл', 'файли', 'файлів')}, ${remainEditVal} ${unit}`;
 }
 
 let _progressDebounce = null;

@@ -17,13 +17,13 @@ function loadJsonAuto(filePath, fallbackToText) {
   } catch (e) {
     // Not valid JSON — open as plain text if allowed
     if (fallbackToText) { openTxtFile(filePath); return; }
-    showInfo('Помилка', `Не вдалося прочитати JSON:\n${e.message}`);
+    showInfo('Не вдалося прочитати JSON', e.message);
     return;
   }
   if (!Array.isArray(data) || data.length === 0) {
     // Not a recognized array format — open as plain text if allowed
     if (fallbackToText) { openTxtFile(filePath); return; }
-    showInfo('Помилка', 'JSON має бути непорожнім масивом.');
+    showInfo('Цей JSON не підходить', 'Потрібен список записів, а не порожній файл чи окремий об’єкт.');
     return;
   }
   if (typeof data[0] === 'string') {
@@ -347,7 +347,7 @@ async function openSpreadsheetFile(filePath) {
   try {
     entry = await _makeSpreadsheetEntry(filePath, idx);
   } catch (e) {
-    showInfo('Помилка', `Не вдалося прочитати Excel:\n${e.message}`);
+    showInfo('Не вдалося прочитати Excel', e.message);
     return;
   }
   const baseName = nodePath.basename(filePath);
@@ -365,12 +365,12 @@ async function openSpreadsheetFile(filePath) {
   setTitle(`LB \u2014 ${baseName}`);
   const sheets = entry._xlsxSheetNames.length;
   const sheetInfo = sheets > 1
-    ? ` (${sheets} аркушів)`
+    ? ` (${plural(sheets, 'аркуш', 'аркуші', 'аркушів')})`
     : '';
   setStatus(`Відкрито: ${baseName}${sheetInfo}`);
   } catch (err) {
     console.error('openSpreadsheetFile error:', err);
-    showInfo('Помилка', `Помилка відкриття Excel:\n${err.message || err}`);
+    showInfo('Не вдалося відкрити Excel', err.message || String(err));
   }
 }
 
@@ -899,7 +899,7 @@ async function openTxtFile(filePath) {
   try {
     file = await host.readText(filePath, (_getCsvFormat({ file: nodePath.basename(filePath), filePath }) || {}).delimiter);
   } catch (e) {
-    showInfo('Помилка', `Не вдалося прочитати файл:\n${e.message}`);
+    showInfo('Не вдалося прочитати файл', e.message);
     return;
   }
   const { lines } = file;
@@ -918,7 +918,7 @@ async function openTxtFile(filePath) {
   updateProgress();
 
   setTitle(`LB \u2014 ${nodePath.basename(filePath)}`);
-  setStatus(`Відкрито: ${nodePath.basename(filePath)} (${lines.length} рядків)`);
+  setStatus(`Відкрито: ${nodePath.basename(filePath)} (${plural(lines.length, 'рядок', 'рядки', 'рядків')})`);
 }
 
 async function loadJson(filePath) {
@@ -928,12 +928,12 @@ async function loadJson(filePath) {
   try {
     data = JSON.parse(await host.call('read_raw', { path: filePath }));
   } catch (e) {
-    showInfo('Помилка', `Не вдалося прочитати файл:\n${e.message}`);
+    showInfo('Не вдалося прочитати файл', e.message);
     return;
   }
 
   if (!Array.isArray(data)) {
-    showInfo('Помилка', "JSON має бути масивом об\u2019єктів.");
+    showInfo('Цей JSON не підходить', 'Потрібен список об’єктів із полями text і speakers.');
     return;
   }
 
@@ -974,25 +974,55 @@ async function loadJson(filePath) {
 
   setTitle(`LB \u2014 ${nodePath.basename(filePath)}`);
   setStatus(
-    `Завантажено ${state.entries.length} записів  [${filePath}]` +
+    `Завантажено ${plural(state.entries.length, 'запис', 'записи', 'записів')}  [${filePath}]` +
     (startIdx > 0 ? `  (з #${startIdx})` : '')
   );
 }
 
-async function saveFile() {
+// Збереження ніколи не мовчить: або «Збережено», або «Змін немає», або вікно з причиною.
+async function _reportSaveErrors(save) {
+  try {
+    await save();
+  } catch (e) {
+    logError('save', e);
+    setStatus(`⚠ Не збережено  (${timeStr()})`);
+    await showInfo('Не вдалося зберегти', _saveErrorText(e.message));
+  }
+}
+
+const _saveErrorText = (details) =>
+  `${details}\n\nЗміни лишилися в редакторі. Можливо, файл відкритий в іншій програмі або доступний лише для читання.`;
+
+// Правки можуть лишитися в редакторі незастосованими: користувач відповів «Ні» на попередження
+const _nothingSavedText = () => editorDirty() ? '⚠ Не збережено: правки не застосовано' : 'Змін немає';
+
+/** Файл відновлення потрібен, доки є хоч одна незбережена правка. */
+function _dropRecoveryIfSaved() {
+  if (!state.entries.some(e => e.dirty)) deleteRecoveryFile();
+}
+
+const saveFile = () => _reportSaveErrors(_saveFile);
+const saveAll = () => _reportSaveErrors(_saveAll);
+const saveFileAs = () => _reportSaveErrors(_saveFileAs);
+
+async function _saveFile() {
   // Auto-apply current editor changes before saving
   if (state.currentIndex >= 0 && editorDirty()) {
     await applyChanges();
   }
   if (state.appMode === 'other') {
     const entry = state.entries[state.currentIndex];
-    if (entry && entry.dirty) {
+    if (!entry) {
+      setStatus('Немає що зберігати: файл не вибрано');
+    } else if (!entry.dirty) {
+      setStatus(_nothingSavedText());
+    } else {
       await saveTxtSingleEntry(entry);
       forceVirtualRender();
       updateMeta();
       updateProgress();
       saveSession();
-      deleteRecoveryFile();
+      _dropRecoveryIfSaved();
       renderTabBar();
       if (_sidePanelIdx >= 0) refreshSidePanel();
       setStatus(`Збережено: ${entry.file}  (${timeStr()})`);
@@ -1006,8 +1036,8 @@ async function saveFile() {
   if (_sidePanelIdx >= 0) refreshSidePanel();
 }
 
-async function saveAll() {
-  if (!state.entries.length) return;
+async function _saveAll() {
+  if (!state.entries.length) { setStatus('Немає що зберігати: файл не відкрито'); return; }
   // Auto-apply current editor changes before saving
   if (state.currentIndex >= 0 && editorDirty()) {
     await applyChanges();
@@ -1019,9 +1049,9 @@ async function saveAll() {
   if (_sidePanelIdx >= 0) refreshSidePanel();
 }
 
-async function saveFileAs() {
+async function _saveFileAs() {
   if (_dialogBusy) return;
-  if (!state.entries.length) { await showInfo('Інфо', 'Немає записів для збереження.'); return; }
+  if (!state.entries.length) { await showInfo('Нічого зберігати', 'Спершу відкрийте файл або теку.'); return; }
   _dialogBusy = true;
   try {
     // Auto-apply current editor changes before saving
@@ -1034,8 +1064,19 @@ async function saveFileAs() {
       if (!entry) return;
       const filePath = await host.dialog('save-file', entry.filePath || entry.file);
       if (!filePath) return;
-      const content = entry.text.join('\n') + '\n';
-      await _writeEntryText(entry, filePath, content);
+      if (_SPREADSHEET_EXTS.includes(nodePath.extname(filePath).toLowerCase())) {
+        if (!entry._isSpreadsheet && !entry._isCsv) {
+          await showInfo('Не збережено', 'Книгу Excel можна зробити лише з таблиці. Для цього файлу виберіть інше розширення, наприклад .txt.');
+          return;
+        }
+        await host.writeWorkbook(await _entryWorkbook(entry), filePath);
+      } else {
+        await _writeEntryText(entry, filePath, entry.text.join('\n') + '\n');
+        if ((entry._xlsxSheetNames || []).length > 1) {
+          setStatus(`Збережено лише аркуш «${entry._xlsxCurrentSheet}»: ${filePath}  (${timeStr()})`);
+          return;
+        }
+      }
       setStatus(`Збережено як: ${filePath}  (${timeStr()})`);
       return;
     }
@@ -1059,7 +1100,8 @@ async function writeJson(filePath, silent = false) {
   try {
     blob = JSON.stringify(state.entries.map(e => e.buildData()), null, 2) + '\n';
   } catch (e) {
-    if (!silent) await showInfo('Помилка', `Серіалізація JSON не вдалася:\n${e.message}`);
+    if (!silent) throw e;
+    setStatus(`Автозбереження. ⚠ Не збережено: ${e.message}`);
     return;
   }
 
@@ -1068,7 +1110,8 @@ async function writeJson(filePath, silent = false) {
   try {
     await host.writeText(filePath, blob);
   } catch (e) {
-    if (!silent) await showInfo('Помилка', `Запис файлу не вдався:\n${e.message}`);
+    if (!silent) throw e;
+    setStatus(`Автозбереження. ⚠ Не збережено: ${e.message}`);
     return;
   }
 
@@ -1081,7 +1124,7 @@ async function writeJson(filePath, silent = false) {
   deleteRecoveryFile();
   renderTabBar();
 
-  const prefix = silent ? '[auto] ' : '';
+  const prefix = silent ? 'Автозбереження. ' : '';
   setTitle(`LB \u2014 ${nodePath.basename(filePath)}`);
   setStatus(`${prefix}Збережено: ${nodePath.basename(filePath)}  (${timeStr()})`);
 }
@@ -1117,12 +1160,12 @@ async function loadTxtDirectory(dirPath) {
   try {
     files = await host.call('load_dir', { req: { path: dirPath, exts, delimiters } });
   } catch (e) {
-    showInfo('Помилка', `Не вдалося прочитати директорію:\n${e.message}`);
+    showInfo('Не вдалося прочитати теку', e.message);
     return;
   }
 
   if (files.length === 0) {
-    showInfo('Інфо', `У вибраній директорії немає файлів (${exts.join(', ')}).`);
+    showInfo('Немає що відкрити', `У цій теці немає файлів ${exts.join(', ')}. Інші розширення можна додати в налаштуваннях, вкладка «Редактор».`);
     return;
   }
 
@@ -1166,7 +1209,7 @@ async function loadTxtDirectory(dirPath) {
 
   setTitle(`LB \u2014 ${nodePath.basename(dirPath)}/`);
   setStatus(
-    `Завантажено ${state.entries.length} файлів з [${dirPath}]` +
+    `Завантажено ${plural(state.entries.length, 'файл', 'файли', 'файлів')} з [${dirPath}]` +
     (startIdx > 0 ? `  (з #${startIdx})` : '') +
     (failed.length > 0 ? `  ⚠ не прочитано: ${failed.length}` : '')
   );
@@ -1196,33 +1239,37 @@ async function _writeEntryText(entry, filePath, content) {
   }
 }
 
-async function saveTxtSingleEntry(entry) {
-  if (entry._isSpreadsheet && entry._xlsxSourcePath) {
-    // Нова книга — лише коли файлу немає: інакше помилка читання стерла б решту вмісту
-    const wb = fs.existsSync(entry._xlsxSourcePath)
-      ? await host.readWorkbook(entry._xlsxSourcePath)
-      : XLSX.utils.book_new();
-    const saved = _snapshot(entry.text);
-    const delim = entry._xlsxDelim || ',';
+/** Книга з поточним текстом запису. Аркуші, яких редактор не чіпав, беруться з файлу. */
+async function _entryWorkbook(entry) {
+  // Нова книга — лише коли файлу немає: інакше помилка читання стерла б решту вмісту
+  const wb = entry._xlsxSourcePath && fs.existsSync(entry._xlsxSourcePath)
+    ? await host.readWorkbook(entry._xlsxSourcePath)
+    : XLSX.utils.book_new();
+  const delim = entry._xlsxDelim || entry._csvDelim || ',';
 
-    if (entry._xlsxSheets && entry._xlsxCurrentSheet) {
-      entry._xlsxSheets[entry._xlsxCurrentSheet] = [...entry.text];
-    }
+  if (entry._xlsxSheets && entry._xlsxCurrentSheet) {
+    entry._xlsxSheets[entry._xlsxCurrentSheet] = [...entry.text];
+  }
 
-    if (entry._xlsxSheets) {
-      for (const sn of (entry._xlsxSheetNames || [])) {
-        const sheetLines = entry._xlsxSheets[sn];
-        if (!sheetLines) continue;
-        wb.Sheets[sn] = _linesToSheet(sheetLines, delim);
-        if (!wb.SheetNames.includes(sn)) wb.SheetNames.push(sn);
-      }
-    } else {
-      const sn = entry._xlsxCurrentSheet || (entry._xlsxSheetNames && entry._xlsxSheetNames[0]) || 'Sheet1';
-      wb.Sheets[sn] = _linesToSheet(entry.text, delim);
+  if (entry._xlsxSheets) {
+    for (const sn of (entry._xlsxSheetNames || [])) {
+      const sheetLines = entry._xlsxSheets[sn];
+      if (!sheetLines) continue;
+      wb.Sheets[sn] = _linesToSheet(sheetLines, delim);
       if (!wb.SheetNames.includes(sn)) wb.SheetNames.push(sn);
     }
+  } else {
+    const sn = entry._xlsxCurrentSheet || (entry._xlsxSheetNames && entry._xlsxSheetNames[0]) || 'Sheet1';
+    wb.Sheets[sn] = _linesToSheet(entry.text, delim);
+    if (!wb.SheetNames.includes(sn)) wb.SheetNames.push(sn);
+  }
+  return wb;
+}
 
-    await host.writeWorkbook(wb, entry._xlsxSourcePath);
+async function saveTxtSingleEntry(entry) {
+  if (entry._isSpreadsheet && entry._xlsxSourcePath) {
+    const saved = _snapshot(entry.text);
+    await host.writeWorkbook(await _entryWorkbook(entry), entry._xlsxSourcePath);
     _markSaved(entry, saved);
     return;
   }
@@ -1235,6 +1282,7 @@ async function saveTxtSingleEntry(entry) {
 }
 
 async function saveTxtFiles(silent = false) {
+  if (!state.entries.some(e => e.dirty)) { if (!silent) setStatus(_nothingSavedText()); return; }
   backupBeforeSave(state.entries.filter(e => e.dirty).map(e => e.filePath));
   let ok = 0;
   const errs = [];
@@ -1254,17 +1302,17 @@ async function saveTxtFiles(silent = false) {
   updateMeta();
   updateProgress();
   saveSession();
-  deleteRecoveryFile();
+  _dropRecoveryIfSaved();
   renderTabBar();
   // Refresh side panel if open
   if (_sidePanelIdx >= 0) refreshSidePanel();
 
+  const prefix = silent ? 'Автозбереження. ' : '';
+  const failed = errs.length > 0 ? `  ⚠ не збережено: ${errs.length}` : '';
+  setStatus(`${prefix}Збережено: ${plural(ok, 'файл', 'файли', 'файлів')}  (${timeStr()})${failed}`);
   if (errs.length > 0 && !silent) {
-    await showInfo('Помилки при збереженні', errs.join('\n'));
+    await showInfo('Не вдалося зберегти', _saveErrorText(errs.join('\n')));
   }
-
-  const prefix = silent ? '[auto] ' : '';
-  setStatus(`${prefix}Збережено: ${ok} файлів  (${timeStr()})`);
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -1277,12 +1325,12 @@ async function loadJoJoJson(filePath) {
   try {
     data = JSON.parse(await host.call('read_raw', { path: filePath }));
   } catch (e) {
-    showInfo('Помилка', `Не вдалося прочитати файл:\n${e.message}`);
+    showInfo('Не вдалося прочитати файл', e.message);
     return;
   }
 
   if (!Array.isArray(data)) {
-    showInfo('Помилка', 'JSON має бути масивом рядків.');
+    showInfo('Цей JSON не підходить', 'Для режиму JoJo потрібен список рядків.');
     return;
   }
 
@@ -1313,7 +1361,7 @@ async function loadJoJoJson(filePath) {
 
   const lineCount = data.length;
   setTitle(`LB \u2014 JoJo \u2014 ${nodePath.basename(filePath)}`);
-  setStatus(`Завантажено ${lineCount} рядків  [${filePath}]`);
+  setStatus(`Завантажено ${plural(lineCount, 'рядок', 'рядки', 'рядків')}  [${filePath}]`);
 }
 
 async function saveJoJoJson(silent = false) {
@@ -1332,7 +1380,8 @@ async function saveJoJoJson(silent = false) {
   try {
     await host.writeText(state.filePath, blob + '\n');
   } catch (e) {
-    if (!silent) await showInfo('Помилка', `Запис файлу не вдався:\n${e.message}`);
+    if (!silent) throw e;
+    setStatus(`Автозбереження. ⚠ Не збережено: ${e.message}`);
     return;
   }
 
@@ -1345,7 +1394,7 @@ async function saveJoJoJson(silent = false) {
   deleteRecoveryFile();
   renderTabBar();
 
-  const prefix = silent ? '[auto] ' : '';
+  const prefix = silent ? 'Автозбереження. ' : '';
   setTitle(`LB \u2014 JoJo \u2014 ${nodePath.basename(state.filePath)}`);
   setStatus(`${prefix}Збережено: ${nodePath.basename(state.filePath)}  (${timeStr()})`);
 }
@@ -1397,7 +1446,7 @@ async function saveProject() {
     fs.writeFileSync(savePath, JSON.stringify(proj, null, 2), 'utf-8');
     setStatus(`Проєкт збережено: ${nodePath.basename(savePath)}`);
   } catch (e) {
-    showInfo('Помилка', `Не вдалося зберегти проєкт:\n${e.message}`);
+    showInfo('Не вдалося зберегти проєкт', e.message);
   } finally { _dialogBusy = false; }
 }
 
@@ -1418,12 +1467,12 @@ async function openProjectFromPath(projPath) {
     const raw = fs.readFileSync(projPath, 'utf-8');
     proj = JSON.parse(raw);
   } catch (e) {
-    showInfo('Помилка', `Не вдалося прочитати проєкт:\n${e.message}`);
+    showInfo('Не вдалося прочитати проєкт', e.message);
     return;
   }
 
   if (!proj || !proj.appMode) {
-    showInfo('Помилка', 'Невалідний файл проєкту.');
+    showInfo('Не вдалося відкрити проєкт', 'Файл пошкоджений або це не проєкт LB Editor.');
     return;
   }
 
@@ -1437,7 +1486,7 @@ async function openProjectFromPath(projPath) {
     if (proj.filePath && fs.existsSync(proj.filePath)) {
       await loadJoJoJson(proj.filePath);
     } else {
-      showInfo('Помилка', `Файл не знайдено:\n${proj.filePath || '(пусто)'}`);
+      showInfo('Файл не знайдено', `${proj.filePath || '(пусто)'}`);
     }
   }
 
@@ -1510,7 +1559,7 @@ async function loadProjectTxt(proj) {
 
 async function loadProjectIshin(proj) {
   if (!proj.filePath || !fs.existsSync(proj.filePath)) {
-    showInfo('Помилка', `JSON файл не знайдено:\n${proj.filePath || '(пусто)'}`);
+    showInfo('Файл не знайдено', `${proj.filePath || '(пусто)'}`);
     return;
   }
 
@@ -1562,7 +1611,7 @@ async function exportFile() {
   try {
     fs.writeFileSync(filePath, (state.appMode === 'other' || state.appMode === 'jojo') ? entry.toFlat() : entry.toFlat(state.useSeparator), 'utf-8');
     setStatus(`Експортовано: ${filePath}`);
-  } catch (e) { await showInfo('Помилка', e.message); }
+  } catch (e) { await showInfo('Не вдалося експортувати', e.message); }
 }
 
 async function importFile() {
@@ -1574,13 +1623,13 @@ async function importFile() {
     if (state.splitMode && state.appMode === 'ishin') _monacoText.setValue(text);
     else _monacoFlat.setValue(text);
     setStatus(`Імпортовано: ${filePath}`);
-  } catch (e) { await showInfo('Помилка', e.message); }
+  } catch (e) { await showInfo('Не вдалося імпортувати', e.message); }
 }
 
 async function batchExport() {
-  if (!state.entries.length) { await showInfo('Інфо', 'Немає записів.'); return; }
+  if (!state.entries.length) { await showInfo('Нічого не відкрито', 'Спершу відкрийте файл або теку.'); return; }
 
-  const format = await ask('Batch Export', 'Оберіть формат експорту:', [
+  const format = await ask('Пакетний експорт', 'У якому форматі зберегти записи?', [
     { label: 'TXT', value: 'txt', primary: true },
     { label: 'JSON', value: 'json' },
     { label: 'Скасувати', value: null },
@@ -1619,14 +1668,14 @@ async function batchExport() {
   }
   let msg = `Експортовано ${ok} / ${state.entries.length} (${format.toUpperCase()}).`;
   if (errs.length) msg += '\n\nПомилки:\n' + errs.slice(0, 20).join('\n');
-  await showInfo('Batch Export', msg);
-  setStatus(`Batch export: ${ok} файлів (${format})`);
+  await showInfo('Пакетний експорт', msg);
+  setStatus(`Експортовано ${plural(ok, 'файл', 'файли', 'файлів')} (${format.toUpperCase()})`);
 }
 
 async function batchImport() {
-  if (!state.entries.length) { await showInfo('Інфо', 'Немає записів.'); return; }
+  if (!state.entries.length) { await showInfo('Нічого не відкрито', 'Спершу відкрийте файл або теку.'); return; }
 
-  const format = await ask('Batch Import', 'Оберіть формат імпорту:', [
+  const format = await ask('Пакетний імпорт', 'У якому форматі файли?', [
     { label: 'TXT', value: 'txt', primary: true },
     { label: 'JSON', value: 'json' },
     { label: 'Скасувати', value: null },
@@ -1685,8 +1734,8 @@ async function batchImport() {
   let msg = `Імпортовано ${ok} / ${state.entries.length} (${format.toUpperCase()}).`;
   if (warns.length) msg += '\n\nПопередження:\n' + warns.slice(0, 20).join('\n');
   if (errs.length) msg += '\n\nПомилки:\n' + errs.slice(0, 20).join('\n');
-  await showInfo('Batch Import', msg);
-  setStatus(`Batch import: ${ok} файлів (${format})`);
+  await showInfo('Пакетний імпорт', msg);
+  setStatus(`Імпортовано ${plural(ok, 'файл', 'файли', 'файлів')} (${format.toUpperCase()})`);
 }
 
 // ═══════════════════════════════════════════════════════════

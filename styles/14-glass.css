@@ -178,7 +178,6 @@
   }
   .monaco-container:focus-within { box-shadow: inset 0 2px 10px -4px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 173, 133, 0.20); }
   .monaco-container.editor-dirty { box-shadow: inset 0 2px 10px -4px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(242, 140, 91, 0.45); }
-  .monaco-container .monaco-editor { padding-top: 10px; }
   #spreadsheet-container, #table-view-container { border-radius: 16px; background: rgba(18, 18, 19, 0.66); }
   textarea { background: rgba(18, 18, 19, 0.66); backdrop-filter: none; -webkit-backdrop-filter: none; }
 
@@ -384,7 +383,6 @@
   .find-dialog-title { font-size: 14px; }
   .find-tab-btn { border: 0; border-radius: 9px; }
   .ctx-item { position: relative; margin: 0; padding-left: 30px; border-radius: 9px; }
-  .ctx-icon { display: none; }
   .ctx-dot { position: absolute; left: 12px; }
   .ctx-item:hover, .cmd-item:hover, .cmd-item.cmd-active { background: rgba(255, 195, 166, 0.14); }
   .ctx-dot { box-shadow: none; }

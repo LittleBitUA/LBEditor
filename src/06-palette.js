@@ -1,7 +1,7 @@
   { label: 'Довідка перекладача', action: () => showRefModal(), cat: 'Довідка' },
   { label: 'Проаналізувати переклад...', shortcut: '', action: () => showTermsModal(), cat: 'Словник' },
   { label: 'Часті слова...', shortcut: 'Ctrl+Shift+A', action: () => showFreqModal(), cat: 'Словник' },
-  { label: 'Закладка (поставити/зняти)', shortcut: 'F2', action: () => toggleEntryBookmark(), cat: 'Закладки' },
+  { label: 'Поставити або зняти закладку', shortcut: 'F2', action: () => toggleEntryBookmark(), cat: 'Закладки' },
   { label: 'Наступна закладка', shortcut: 'Ctrl+F2', action: () => goToNextBookmark(), cat: 'Закладки' },
   { label: 'Попередня закладка', shortcut: 'Ctrl+Shift+F2', action: () => goToPrevBookmark(), cat: 'Закладки' },
   { label: 'Панель закладок', shortcut: 'Ctrl+B', action: () => showBookmarksPanel(), cat: 'Закладки' },
@@ -10,15 +10,15 @@
   { label: 'Попередній запис', shortcut: 'Ctrl+↑', action: () => goPrev(), cat: 'Навігація' },
   { label: 'Наступний запис', shortcut: 'Ctrl+↓', action: () => goNext(), cat: 'Навігація' },
   { label: 'Закрити вкладку', shortcut: 'Ctrl+W', action: () => closeEntryTab(state.currentIndex), cat: 'Вкладки' },
-  { label: 'Перенесення — Файл', action: () => showMigrateModal('file'), cat: 'Перенесення' },
-  { label: 'Перенесення — Директорія', action: () => showMigrateModal('dir'), cat: 'Перенесення' },
+  { label: 'Перенести переклад: файл', action: () => showMigrateModal('file'), cat: 'Перенесення' },
+  { label: 'Перенести переклад: тека', action: () => showMigrateModal('dir'), cat: 'Перенесення' },
   { label: 'Показати всі символи', action: () => toggleWhitespace(), cat: 'Редагування' },
-  { label: 'Бічна панель (відкрити/закрити)', action: () => toggleSidePanel(), cat: 'Вид' },
-  { label: 'Вид: список ліворуч', action: () => setLayout('list-left'), cat: 'Вид' },
-  { label: 'Вид: список праворуч', action: () => setLayout('list-right'), cat: 'Вид' },
-  { label: 'Вид: список зверху', action: () => setLayout('list-top'), cat: 'Вид' },
-  { label: 'Вид: тільки редактор', action: () => setLayout('editor-only'), cat: 'Вид' },
-  { label: 'Налаштування', shortcut: 'Ctrl+,', action: () => showSettingsModal(), cat: 'Довідка' },
+  { label: 'Відкрити або закрити бічну панель', action: () => toggleSidePanel(), cat: 'Вигляд' },
+  { label: 'Вигляд: список ліворуч', action: () => setLayout('list-left'), cat: 'Вигляд' },
+  { label: 'Вигляд: список праворуч', action: () => setLayout('list-right'), cat: 'Вигляд' },
+  { label: 'Вигляд: список зверху', action: () => setLayout('list-top'), cat: 'Вигляд' },
+  { label: 'Вигляд: тільки редактор', action: () => setLayout('editor-only'), cat: 'Вигляд' },
+  { label: 'Налаштування', shortcut: 'Ctrl+,', action: () => showSettingsModal(), cat: 'Налаштування' },
 ];
 
 let _cmdActiveIdx = 0;
@@ -523,7 +523,7 @@ async function _buildRecentFilesListAsync(container) {
     const parentPath = nodePath.dirname(rawPath);
 
     // Badge
-    const badgeLabel = mode === 'jojo' ? 'JoJo' : mode === 'other' ? 'Звич.' : 'LaD: Ishin';
+    const badgeLabel = mode === 'jojo' ? 'JoJo' : mode === 'other' ? 'Тека' : 'LaD: Ishin';
 
     // Date
     const ts = data.timestamp || '';

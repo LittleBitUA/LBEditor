@@ -46,10 +46,10 @@
   const bmItem = document.getElementById('ctx-bookmark');
   const entry = state.entries[entryIndex];
   if (bulkCount > 1) {
-    bmItem.textContent = '\u25C7 Закладка' + bulkSuffix;
+    bmItem.textContent = 'Закладка' + bulkSuffix;
   } else {
     bmItem.textContent = entry && isEntryBookmarked(entry)
-      ? '\u25C6 Зняти закладку' : '\u25C7 Закладка';
+      ? 'Зняти закладку' : 'Закладка';
   }
 
   // Show "Remove from list" only for other/jojo modes or external entries
@@ -280,8 +280,8 @@ function setupEntryContextMenu() {
       renderMinimap();
       updateMinimapVisibility();
       setStatus(shouldAdd
-        ? `Закладки поставлено: ${indices.length} записів`
-        : `Закладки знято: ${indices.length} записів`);
+        ? `Закладки поставлено: ${plural(indices.length, 'запис', 'записи', 'записів')}`
+        : `Закладки знято: ${plural(indices.length, 'запис', 'записи', 'записів')}`);
     } else if (_ctxTargetIndex >= 0) {
       toggleEntryBookmark(_ctxTargetIndex);
     }
@@ -321,7 +321,7 @@ function setupEntryContextMenu() {
       const sorted = indices.slice().sort((a, b) => b - a);
       for (const idx of sorted) removeEntryFromList(idx);
       clearMultiSelect();
-      setStatus(`Видалено зі списку: ${indices.length} записів`);
+      setStatus(`Видалено зі списку: ${plural(indices.length, 'запис', 'записи', 'записів')}`);
     } else if (_ctxTargetIndex >= 0) {
       removeEntryFromList(_ctxTargetIndex);
     }
@@ -1040,7 +1040,7 @@ function doFindAllInDocument() {
 
   document.getElementById('find-results-panel').classList.remove('hidden');
   document.getElementById('find-results-title').textContent =
-    `Результати: ${_find.matches.length} збігів`;
+    `Результати: ${plural(_find.matches.length, 'збіг', 'збіги', 'збігів')}`;
   setFindResult(`Знайдено: ${_find.matches.length}`);
 
   selectFindMatch();
@@ -1688,7 +1688,8 @@ function showSidePanel(entryIdx, originalMode) {
         suggestOnTriggerCharacters: false,
         parameterHints: { enabled: false },
         overviewRulerLanes: 0,
-        scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 },
+        padding: { top: 10 },
+        scrollbar: { horizontal: 'visible', verticalScrollbarSize: 10, horizontalScrollbarSize: 12 },
         unicodeHighlight: { ambiguousCharacters: false, invisibleCharacters: false, nonBasicASCII: false },
         renderLineHighlight: 'none',
       }

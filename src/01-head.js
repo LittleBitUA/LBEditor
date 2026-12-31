@@ -81,8 +81,8 @@ function registerGlassTheme(monaco) {
       'editorInfo.foreground': '#ff8a80',
       'editorHoverWidget.background': '#28282b',
       'editorHoverWidget.border': '#46464a',
-      'scrollbarSlider.background': '#ffffff1c',
-      'scrollbarSlider.hoverBackground': '#ffffff30',
+      'scrollbarSlider.background': '#ffffff38',
+      'scrollbarSlider.hoverBackground': '#ffffff55',
       'scrollbarSlider.activeBackground': '#ffad8560',
     }
   });
@@ -121,9 +121,12 @@ async function initMonacoEditors() {
     overviewRulerLanes: 0,
     lineDecorationsWidth: 5,
     readOnly: false,
+    // Відступ лише тут, не в CSS: CSS зсуває редактор униз і ховає нижню смугу прокрутки
+    padding: { top: 10 },
     scrollbar: {
+      horizontal: 'visible',
       verticalScrollbarSize: 10,
-      horizontalScrollbarSize: 10,
+      horizontalScrollbarSize: 12,
     },
     unicodeHighlight: {
       ambiguousCharacters: false,

@@ -172,7 +172,7 @@ function setupKeyboard() {
       for (const entry of _filteredEntries) _multiSelected.add(entry.index);
       applyMultiSelectVisual();
       dom.entryListContainer.focus();
-      setStatus(`Виділено: ${_multiSelected.size} записів`);
+      setStatus(`Виділено: ${plural(_multiSelected.size, 'запис', 'записи', 'записів')}`);
       return;
     }
 
@@ -296,6 +296,8 @@ function setupKeyboard() {
       for (const id of ['bookmarks-overlay', 'history-overlay', 'migrate-overlay', 'compare-overlay', 'stats-overlay', 'progress-overlay', 'wrap-overlay', 'freq-overlay', 'terms-overlay', 'settings-overlay', 'glossary-overlay', 'diff-overlay', 'info-overlay', 'ref-overlay', 'modal-overlay']) {
         const ol = document.getElementById(id);
         if (!ol.classList.contains('hidden')) {
+          if (id === 'info-overlay' && _closeInfo) { _closeInfo(); return; }
+          if (id === 'modal-overlay' && _cancelAsk) { _cancelAsk(); return; }
           ol.classList.add('hidden');
           const modal = ol.querySelector('.modal');
           if (modal) modal.classList.add('hidden');
@@ -329,7 +331,7 @@ function setupKeyboard() {
         const sorted = indices.slice().sort((a, b) => b - a);
         for (const idx of sorted) removeEntryFromList(idx);
         clearMultiSelect();
-        setStatus(`Видалено зі списку: ${indices.length} записів`);
+        setStatus(`Видалено зі списку: ${plural(indices.length, 'запис', 'записи', 'записів')}`);
         return;
       }
       // Single entry: only if not in editor/input
@@ -392,7 +394,7 @@ function setupIPC() {
   host.on('menu:open-recent', async (item) => {
     if (!item || !item.path) return;
     if (!fs.existsSync(item.path)) {
-      showInfo('Недавні', `Шлях більше не існує:\n${item.path}`);
+      showInfo('Файл не знайдено', `Його перемістили або видалили:\n${item.path}`);
       refreshRecentMenu();
       return;
     }
@@ -403,7 +405,7 @@ function setupIPC() {
   host.on('menu:action', async (action) => {
     switch (action) {
       case 'clear-recent': {
-        const answer = await ask('Недавні', 'Очистити список недавніх файлів?', 'yn');
+        const answer = await ask('Недавні', 'Очистити список недавніх файлів? Самі файли лишаться.', 'yn');
         if (answer === 'y') {
           saveSessions({});
           refreshRecentMenu();
@@ -693,8 +695,8 @@ function setupEventListeners() {
   document.getElementById('compare-log-toggle').addEventListener('click', () => {
     const lc = document.getElementById('compare-log-content');
     const hdr = document.getElementById('compare-log-toggle');
-    if (lc.style.display === 'none') { lc.style.display = ''; hdr.textContent = 'Лог змін \u25BE'; }
-    else { lc.style.display = 'none'; hdr.textContent = 'Лог змін \u25B8'; }
+    if (lc.style.display === 'none') { lc.style.display = ''; hdr.textContent = 'Список змін \u25BE'; }
+    else { lc.style.display = 'none'; hdr.textContent = 'Список змін \u25B8'; }
   });
 
   // Stats modal
@@ -953,7 +955,7 @@ function showUpdateModal() {
   if (_updateInfo.releaseNotes) {
     notesEl.innerHTML = renderReleaseNotes(_updateInfo.releaseNotes);
   } else {
-    notesEl.textContent = '(без приміток)';
+    notesEl.textContent = 'Опису змін немає.';
   }
   document.getElementById('update-progress').classList.add('hidden');
   document.getElementById('update-error').classList.add('hidden');
@@ -961,10 +963,10 @@ function showUpdateModal() {
   installBtn.disabled = false;
   if (!_updateInfo.assetUrl) {
     installBtn.disabled = true;
-    installBtn.title = 'У релізі відсутній portable .exe';
+    installBtn.title = 'У цьому випуску немає портативної версії. Завантажте файл зі сторінки випуску.';
   } else if (!_updateInfo.isPortable) {
     installBtn.disabled = true;
-    installBtn.title = 'Авто-оновлення доступне лише для portable-версії';
+    installBtn.title = 'Сама себе оновлює лише портативна версія. Завантажте файл зі сторінки випуску.';
   } else {
     installBtn.title = '';
   }
@@ -992,6 +994,14 @@ async function runUpdateFlow() {
   laterBtn.disabled = true;
   progress.classList.remove('hidden');
 
+  const fail = (message) => {
+    errEl.textContent = message;
+    errEl.classList.remove('hidden');
+    progress.classList.add('hidden');
+    installBtn.disabled = false;
+    laterBtn.disabled = false;
+  };
+
   // 1. Save dirty editor + dirty entries (only when we can save silently —
   // we don't want to prompt for "Save As" location during an update flow)
   progressLabel.textContent = 'Збереження змін…';
@@ -1008,6 +1018,8 @@ async function runUpdateFlow() {
     );
     if (canSaveSilently && typeof saveAll === 'function') {
       await saveAll();
+      // Оновлення перезапускає програму — незбережене зникло б
+      if (state.entries.some(e => e.dirty)) { fail('Оновлення зупинено: не всі зміни вдалося зберегти.'); return; }
     }
   } catch (e) {
     console.warn('save before update failed:', e);
@@ -1022,11 +1034,7 @@ async function runUpdateFlow() {
     progressBar.style.width = '100%';
     // The main process will quit the app shortly; nothing to do here.
   } else {
-    errEl.textContent = `Не вдалося оновити: ${res && res.error ? res.error : 'невідома помилка'}`;
-    errEl.classList.remove('hidden');
-    progress.classList.add('hidden');
-    installBtn.disabled = false;
-    laterBtn.disabled = false;
+    fail(`Не вдалося оновити: ${res && res.error ? res.error : 'невідома помилка'}`);
   }
 }
 

@@ -811,7 +811,7 @@ function showSchemaApplyPreview() {
 
   const { ok, before, after } = previewSchemaApply(entry, _monacoFlat.getValue().split('\n'));
   if (!ok) {
-    showInfo('Прев\'ю змін',
+    showInfo('Що зміниться у файлі',
       'Схема не може застосувати ці правки — файл лишиться без змін.\n\n' +
       (_detectEntryFormat(entry) === 'srt'
         ? 'SRT: кількість блоків не збігається з кількістю субтитрів. Порожні рядки розділяють субтитри.'
@@ -1035,8 +1035,8 @@ function updateLongestLine(raw) {
   const over = limit > 0 && longest > limit;
   el.classList.toggle('over-limit', over);
   el.title = limit > 0
-    ? `Найдовший рядок: ${longest} символів (ліміт переносу: ${limit})`
-    : `Найдовший рядок: ${longest} символів`;
+    ? `Найдовший рядок: ${plural(longest, 'символ', 'символи', 'символів')} (ліміт переносу: ${limit})`
+    : `Найдовший рядок: ${plural(longest, 'символ', 'символи', 'символів')}`;
 }
 
 function updateMeta() {
@@ -1202,7 +1202,7 @@ function checkGlossaryHints() {
     if (cached.count > 0) {
       const names = cached.names.join(', ');
       const suffix = cached.count > 4 ? ` (+${cached.count - 4})` : '';
-      setStatus(`\u{1f4d6} ${cached.count} збігів зі словником (${names}${suffix}) \u2014 Ctrl+Shift+G`);
+      setStatus(`${plural(cached.count, 'збіг', 'збіги', 'збігів')} зі словником (${names}${suffix}) \u2014 Ctrl+Shift+G`);
     }
     return;
   }
@@ -1223,7 +1223,7 @@ function checkGlossaryHints() {
   if (found.length > 0) {
     const names = found.slice(0, 4).join(', ');
     const suffix = found.length > 4 ? ` (+${found.length - 4})` : '';
-    setStatus(`\u{1f4d6} ${found.length} збігів зі словником (${names}${suffix}) \u2014 Ctrl+Shift+G`);
+    setStatus(`${plural(found.length, 'збіг', 'збіги', 'збігів')} зі словником (${names}${suffix}) \u2014 Ctrl+Shift+G`);
   }
 }
 

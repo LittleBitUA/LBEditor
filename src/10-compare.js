@@ -50,7 +50,7 @@ async function showCompareModal(idxA, idxB) {
   try {
     rows = await host.call('diff_lines', { a: linesA, b: linesB });
   } catch (e) {
-    showInfo('Помилка', 'Не вдалося порівняти:\n' + e.message);
+    showInfo('Не вдалося порівняти', e.message);
     return;
   }
 
@@ -196,12 +196,12 @@ function showMigrateModal(mode) {
   const isDir = _migrate.mode === 'dir';
   const iconChar = isDir ? '\uD83D\uDCC1' : '\uD83D\uDCC4';
   const labels = isDir
-    ? { old: 'Стара директорія', new: 'Нова директорія', ua: 'Українська директорія' }
-    : { old: 'Старий текст', new: 'Новий текст', ua: 'Український текст' };
+    ? { old: 'Старий текст', new: 'Новий текст', ua: 'Український переклад' }
+    : { old: 'Старий текст', new: 'Новий текст', ua: 'Український переклад' };
 
   // Update modal title
   document.querySelector('#migrate-modal .modal-header h3').textContent =
-    isDir ? 'Перенесення (директорії)' : 'Перенесення';
+    isDir ? 'Перенесення перекладу: теки' : 'Перенесення перекладу';
 
   // Reset slot visuals
   for (const key of ['old', 'new', 'ua']) {
@@ -243,7 +243,7 @@ function loadMigrateSlot(key, filePath) {
   try {
     lines = readTxtLines(filePath);
   } catch (e) {
-    showInfo('Помилка', 'Не вдалося прочитати файл:\n' + e.message);
+    showInfo('Не вдалося прочитати файл', e.message);
     return;
   }
 
@@ -257,7 +257,7 @@ function loadMigrateSlot(key, filePath) {
   const icon = slot.querySelector('.migrate-slot-icon');
   icon.textContent = '\u2705';
   const fileEl = document.getElementById('migrate-' + key + '-file');
-  fileEl.textContent = nodePath.basename(filePath) + ' (' + lines.length + ' рядків)';
+  fileEl.textContent = nodePath.basename(filePath) + ` (${plural(lines.length, 'рядок', 'рядки', 'рядків')})`;
 
   // Enable run button if all 3 loaded
   document.getElementById('migrate-run').disabled =
@@ -269,12 +269,12 @@ function loadMigrateDirSlot(key, dirPath) {
   try {
     files = fs.readdirSync(dirPath).filter(f => f.toLowerCase().endsWith('.txt')).sort();
   } catch (e) {
-    showInfo('Помилка', 'Не вдалося прочитати директорію:\n' + e.message);
+    showInfo('Не вдалося прочитати теку', e.message);
     return;
   }
 
   if (files.length === 0) {
-    showInfo('Помилка', 'У директорії немає .txt файлів.');
+    showInfo('Нічого переносити', 'У цій теці немає файлів .txt.');
     return;
   }
 
@@ -288,7 +288,7 @@ function loadMigrateDirSlot(key, dirPath) {
   const icon = slot.querySelector('.migrate-slot-icon');
   icon.textContent = '\u2705';
   const fileEl = document.getElementById('migrate-' + key + '-file');
-  fileEl.textContent = nodePath.basename(dirPath) + ' (' + files.length + ' файлів)';
+  fileEl.textContent = nodePath.basename(dirPath) + ` (${plural(files.length, 'файл', 'файли', 'файлів')})`;
 
   // Enable run button if all 3 loaded
   document.getElementById('migrate-run').disabled =
@@ -301,7 +301,7 @@ async function runMigration() {
   if (!_migrate.oldLines || !_migrate.newLines || !_migrate.uaLines) return;
 
   document.getElementById('migrate-run').disabled = true;
-  document.getElementById('migrate-stats').textContent = 'Обробка...';
+  document.getElementById('migrate-stats').textContent = 'Зіставляю рядки…';
 
   let r;
   try {
@@ -318,7 +318,7 @@ async function runMigration() {
 
   // Stats
   document.getElementById('migrate-stats').textContent =
-    'Перенесено: ' + matched + '/' + total + ' рядків  (' + unmatched + ' нових)';
+    'Перенесено: ' + matched + '/' + total + ' рядків, без перекладу: ' + unmatched;
 
   // Preview
   let html = '';
@@ -337,7 +337,7 @@ async function runMigrationDir() {
   if (!_migrate.oldDir || !_migrate.newDir || !_migrate.uaDir) return;
 
   document.getElementById('migrate-run').disabled = true;
-  document.getElementById('migrate-stats').textContent = 'Обробка директорій...';
+  document.getElementById('migrate-stats').textContent = 'Зіставляю файли…';
 
   let r;
   try {
@@ -358,8 +358,8 @@ async function runMigrationDir() {
   const changedCount = results.filter(r => r.matched > 0).length;
   const skippedCount = results.length - changedCount;
   document.getElementById('migrate-stats').textContent =
-    'Файлів: ' + results.length + ' (збережено: ' + changedCount + ', пропущено: ' + skippedCount + ')  |  ' +
-    'Рядків: ' + totalMatched + '/' + totalLines + ' перенесено (' + totalUnmatched + ' нових)';
+    'Файлів: ' + results.length + ' (з перекладом: ' + changedCount + ', без збігів: ' + skippedCount + ')  |  ' +
+    'Рядків: ' + totalMatched + '/' + totalLines + ' перенесено, без перекладу: ' + totalUnmatched;
 
   // Preview — per-file summary
   let html = '';
@@ -371,8 +371,8 @@ async function runMigrationDir() {
       '<span class="migrate-line-num">' + statusIcon + '</span>' +
       '<span class="migrate-line-text">' + escHtml(r.filename) +
       ' \u2014 ' + r.matched + '/' + r.total + ' рядків' +
-      (r.unmatched > 0 ? ' (' + r.unmatched + ' нових)' : '') +
-      (isSkipped ? ' [пропущено]' : '') +
+      (r.unmatched > 0 ? ', без перекладу: ' + r.unmatched : '') +
+      (isSkipped ? ' (збігів немає)' : '') +
       '</span></div>';
   }
   document.getElementById('migrate-preview').innerHTML = html;
@@ -392,7 +392,7 @@ async function saveMigrateResult() {
     fs.writeFileSync(filePath, text, 'utf-8');
     setStatus('Результат збережено: ' + filePath);
   } catch (e) {
-    showInfo('Помилка', 'Не вдалося зберегти:\n' + e.message);
+    showInfo('Не вдалося зберегти', e.message);
   }
 }
 
@@ -400,7 +400,7 @@ async function saveMigrateDirResult() {
   if (!_migrate.dirResults || _migrate.dirResults.length === 0) return;
   const changed = _migrate.dirResults.filter(r => r.matched > 0);
   if (changed.length === 0) {
-    showInfo('Перенесення', 'Немає змінених файлів для збереження.');
+    showInfo('Нічого зберігати', 'У жодному файлі не знайшлося рядків зі старої версії.');
     return;
   }
   const outDir = await host.dialog('open-folder');
@@ -412,7 +412,7 @@ async function saveMigrateDirResult() {
     }
     setStatus('Збережено ' + changed.length + '/' + _migrate.dirResults.length + ' змінених файлів у: ' + outDir);
   } catch (e) {
-    showInfo('Помилка', 'Не вдалося зберегти:\n' + e.message);
+    showInfo('Не вдалося зберегти', e.message);
   }
 }
 

@@ -165,7 +165,7 @@ async function updateProgressInGamesTs() {
     return;
   }
   if (state.entries.length === 0) {
-    resultEl.textContent = 'Завантажте файл локалізації спочатку.';
+    resultEl.textContent = 'Спершу відкрийте файл із перекладом.';
     resultEl.classList.add('replace-error');
     return;
   }
@@ -210,7 +210,7 @@ async function updateProgressInGamesTs() {
       }
     }
     if (braceEnd < 0) {
-      resultEl.textContent = 'Не вдалося розпарсити блок гри.';
+      resultEl.textContent = 'Не вдалося розібрати блок гри у файлі games.ts.';
       resultEl.classList.add('replace-error');
       return;
     }
@@ -365,7 +365,7 @@ function applyWrap() {
     } else {
       _monacoFlat.setValue(wrapped);
     }
-    resultEl.textContent = 'Перенесення застосовано до поточного запису.';
+    resultEl.textContent = 'Поточний запис розбито на рядки.';
     resultEl.classList.remove('replace-error');
   } else {
     // Apply to all entries
@@ -411,7 +411,7 @@ function applyWrap() {
       selectEntryByIndex(state.currentIndex);
     }
     forceVirtualRender();
-    resultEl.textContent = `Перенесення застосовано до ${count} записів.`;
+    resultEl.textContent = `Розбито на рядки: ${plural(count, 'запис', 'записи', 'записів')}.`;
     resultEl.classList.remove('replace-error');
   }
 }
@@ -460,20 +460,21 @@ function checkPowerWarning() {
   }
 }
 
-function triggerPowerWarning(d) {
+async function triggerPowerWarning(d) {
   // 1. Auto-save current work
   if (state.entries.length > 0) {
     if (state.currentIndex >= 0 && editorDirty()) silentApply();
     if (state.entries.some(e => e.dirty)) {
       if (state.appMode === 'other') {
-        saveTxtFiles(true);
+        await saveTxtFiles(true);
       } else if (state.appMode === 'jojo' && state.filePath) {
-        saveJoJoJson(true);
+        await saveJoJoJson(true);
       } else if (state.filePath) {
-        writeJson(state.filePath, true);
+        await writeJson(state.filePath, true);
       }
     }
   }
+  const unsaved = state.entries.some(e => e.dirty) || (state.currentIndex >= 0 && editorDirty());
 
   // 2. Also write recovery snapshot
   writeRecoveryFile();
@@ -482,11 +483,14 @@ function triggerPowerWarning(d) {
   const pad = n => String(n).padStart(2, '0');
   const timeText = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   document.getElementById('power-warning-time').textContent = timeText;
+  document.getElementById('power-warning-saved').textContent = unsaved
+    ? 'Не всі правки вдалося зберегти. Збережіть їх, поки є світло.'
+    : 'Усе збережено, комп’ютер можна вимикати.';
 
   const overlay = document.getElementById('power-warning-overlay');
   overlay.classList.remove('hidden');
 
-  setStatus(`[${timeText}] Автозбереження перед можливим вимкненням світла`);
+  if (!unsaved) setStatus(`Збережено перед можливим вимкненням світла  (${timeText})`);
 }
 
 function dismissPowerWarning() {
@@ -684,7 +688,7 @@ function restoreFromRecovery(snapshot) {
 
     const baseName = state.filePath ? nodePath.basename(state.filePath) : (state.txtDirPath ? nodePath.basename(state.txtDirPath) + '/' : '');
     if (baseName) setTitle(`LB \u2014 ${baseName}`);
-    setStatus(`Відновлено ${state.entries.length} записів з аварійного збереження`);
+    setStatus(`Відновлено ${plural(state.entries.length, 'запис', 'записи', 'записів')} з аварійного збереження`);
   } catch (e) {
     console.error('Recovery restore failed:', e);
     setStatus('Не вдалося відновити зміни з аварійного збереження');
@@ -697,11 +701,13 @@ function restoreFromRecovery(snapshot) {
 
 async function toggleSplitMode() {
   if (state.appMode === 'other' || state.appMode === 'jojo') {
-    setStatus('Роздільний режим недоступний у цьому режимі.');
+    setStatus('Роздільний режим працює лише для JSON із text і speakers.');
     return;
   }
   if (editorDirty()) {
-    if ((await ask('Перемикання режиму', 'Незастосовані зміни будуть втрачені. Продовжити?')) !== 'y') return;
+    if ((await ask('Перемкнути режим?', 'Правки в поточному записі ще не застосовано, вони зникнуть.', [
+      { label: 'Лишитися', value: null, primary: true }, { label: 'Відкинути правки', value: 'y' },
+    ])) !== 'y') return;
   }
   state.splitMode = !state.splitMode;
   dom.flatContainer.style.display = state.splitMode ? 'none' : 'flex';
@@ -725,11 +731,18 @@ async function toggleSplitMode() {
 //  Helpers
 // ═══════════════════════════════════════════════════════════
 
+/** true — можна закривати відкрите: зберегли або користувач свідомо відмовився. */
 async function confirmDiscardAll() {
-  if (state.entries.length > 0 && state.entries.some(e => e.dirty)) {
-    return (await ask('Незбережені зміни', 'Є незбережені зміни. Продовжити без збереження?')) === 'y';
-  }
-  return true;
+  // Надруковане, але ще не застосоване, теж незбережене
+  const unsaved = () => state.entries.some(e => e.dirty) || (state.currentIndex >= 0 && editorDirty());
+  if (!unsaved()) return true;
+  const answer = await ask('Зберегти зміни?', 'Є незбережені правки. Без збереження вони зникнуть.', [
+    { label: 'Зберегти', value: 'save', primary: true },
+    { label: 'Не зберігати', value: 'discard' },
+    { label: 'Скасувати', value: null },
+  ]);
+  if (answer === 'save') { await saveAll(); return !unsaved(); }
+  return answer === 'discard';
 }
 
 // ═══════════════════════════════════════════════════════════

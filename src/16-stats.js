@@ -1006,7 +1006,7 @@ function _applySchemaCsv(entry, editedLines, schema, origText, cloned, isArr) {
 
 function showSchemaModal() {
   if (state.entries.length === 0) {
-    showInfo('Схема', 'Спочатку завантажте файл.');
+    showInfo('Схема файлу', 'Спершу відкрийте файл.');
     return;
   }
   if (_ssViewActive) { showColumnsModal(); return; }
@@ -1038,8 +1038,8 @@ function showSchemaModal() {
     : '—';
   const bulkCount = (state.appMode === 'other' && _multiSelected.size > 1) ? _multiSelected.size : 0;
   infoEl.textContent = bulkCount > 0
-    ? `${fileName} + ще ${bulkCount - 1} файлів (${bulkCount} виділено)`
-    : `${fileName} \u2022 ${state.entries.length} записів`;
+    ? `${fileName} + ще ${plural(bulkCount - 1, 'файл', 'файли', 'файлів')} (${bulkCount} виділено)`
+    : `${fileName} \u2022 ${plural(state.entries.length, 'запис', 'записи', 'записів')}`;
 
   // Current schema — default to 'text' only for ishin
   const currentSchema = getFileSchema(currentEntry);
@@ -1284,7 +1284,7 @@ function setupSchemaModal() {
     loadEditor();
     updateSchemaViewButton();
     const schemaKeys = _getSchemaTargetKeys();
-    const bulkMsg = schemaKeys.length > 1 ? ` (${schemaKeys.length} файлів)` : '';
+    const bulkMsg = schemaKeys.length > 1 ? ` (${plural(schemaKeys.length, 'файл', 'файли', 'файлів')})` : '';
     setStatus(`Схему збережено: ${paths.length > 0 ? paths.join(', ') : 'стандартна'}${parseAs !== 'auto' ? ' (' + parseAs.toUpperCase() + ')' : ''}${bulkMsg}`);
   });
 
@@ -1588,8 +1588,8 @@ function _setupCustomSchemaUI() {
   document.getElementById('schema-custom-save-btn').addEventListener('click', () => {
     const rule = _regexRuleFromForm();
     const { name, regex } = rule;
-    if (!name || !regex) { showInfo('Помилка', 'Введіть назву та регулярний вираз.'); return; }
-    try { new RegExp(regex); } catch (_) { showInfo('Помилка', 'Некоректний регулярний вираз.'); return; }
+    if (!name || !regex) { showInfo('Схему не збережено', 'Потрібні назва і регулярний вираз.'); return; }
+    try { new RegExp(regex); } catch (_) { showInfo('Схему не збережено', 'У регулярному виразі помилка.'); return; }
     if (!state.settings.custom_schemas) state.settings.custom_schemas = [];
     if (_editingIdx >= 0 && _editingIdx < state.settings.custom_schemas.length) {
       state.settings.custom_schemas[_editingIdx] = rule;
@@ -1632,7 +1632,7 @@ function _setupCustomSchemaUI() {
       hideSchemaModal();
       loadEditor();
       updateSchemaViewButton();
-      const countMsg = keys.length > 1 ? ` (${keys.length} файлів)` : '';
+      const countMsg = keys.length > 1 ? ` (${plural(keys.length, 'файл', 'файли', 'файлів')})` : '';
       setStatus(`Знято regex-схему${countMsg}`);
       return;
     }
@@ -1655,7 +1655,7 @@ function _setupCustomSchemaUI() {
     loadEditor();
     updateSchemaViewButton();
     const cs = state.settings.custom_schemas[csIdx];
-    const countMsg = keys.length > 1 ? ` (${keys.length} файлів)` : '';
+    const countMsg = keys.length > 1 ? ` (${plural(keys.length, 'файл', 'файли', 'файлів')})` : '';
     setStatus(`Застосовано regex-схему «${cs ? cs.name : csIdx}»${countMsg}`);
   });
 }
@@ -1665,7 +1665,7 @@ async function showStatsModal() {
   const modal = document.getElementById('stats-modal');
 
   if (state.entries.length === 0) {
-    showInfo('Статистика', 'Завантажте файл локалізації спочатку.');
+    showInfo('Статистика перекладу', 'Спершу відкрийте файл.');
     return;
   }
 
@@ -1677,7 +1677,7 @@ async function showStatsModal() {
     s = await calculateExtendedStats();
   } catch (e) {
     hideStatsModal();
-    showInfo('Помилка', 'Не вдалося порахувати статистику:\n' + e.message);
+    showInfo('Не вдалося порахувати статистику', e.message);
     return;
   }
   _applyStatsToModal(s);

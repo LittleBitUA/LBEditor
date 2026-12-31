@@ -150,8 +150,8 @@ type Filters = &'static [(&'static str, &'static [&'static str])];
 #[tauri::command]
 async fn dialog(window: WebviewWindow, kind: String, default_path: Option<String>) -> Res<Option<String>> {
     const ALL: (&str, &[&str]) = ("Усі файли", &["*"]);
-    const TXT: (&str, &[&str]) = ("Text", &["txt"]);
-    const PROJECT: (&str, &[&str]) = ("LB Project", &["lbproj"]);
+    const TXT: (&str, &[&str]) = ("Текст", &["txt"]);
+    const PROJECT: (&str, &[&str]) = ("Проєкт LB", &["lbproj"]);
     let (title, save, filters): (&str, bool, Filters) = match kind.as_str() {
         "open-file" => (
             "Відкрити файл",
@@ -159,13 +159,13 @@ async fn dialog(window: WebviewWindow, kind: String, default_path: Option<String
             &[
                 ("Підтримувані", &["json", "txt", "int", "csv", "tsv", "srt", "xlsx", "xls", "ods"]),
                 ("JSON", &["json"]),
-                ("Text / CSV", &["txt", "int", "csv", "tsv"]),
+                ("Текст і CSV", &["txt", "int", "csv", "tsv"]),
                 ("Субтитри", &["srt"]),
                 ("Excel", &["xlsx", "xls", "ods"]),
                 ALL,
             ],
         ),
-        "open-folder" => ("Оберіть папку", false, &[]),
+        "open-folder" => ("Оберіть теку", false, &[]),
         "open-txt" => ("Оберіть текстовий файл", false, &[TXT, ALL]),
         "open-project" => ("Відкрити проєкт", false, &[PROJECT, ALL]),
         "open-ts" => ("Оберіть файл games.ts", false, &[("TypeScript", &["ts"]), ALL]),
@@ -175,6 +175,11 @@ async fn dialog(window: WebviewWindow, kind: String, default_path: Option<String
         _ => return Err(format!("невідомий діалог {kind}")),
     };
     let mut d = window.dialog().file().set_parent(&window).set_title(title);
+    // «Зберегти як…» спершу пропонує розширення самого файлу, інакше до .xlsx допишеться .json
+    let own = default_path.as_ref().and_then(|p| PathBuf::from(p).extension().map(|e| e.to_string_lossy().to_lowercase()));
+    if let Some(ext) = own.filter(|e| kind == "save-file" && e != "json") {
+        d = d.add_filter(ext.to_uppercase(), &[&ext]);
+    }
     for (name, exts) in filters {
         d = d.add_filter(*name, exts);
     }

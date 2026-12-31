@@ -43,7 +43,7 @@ const EDIT: &[Item] = &[
     ("Перейти до рядка...", "Ctrl+L", "goto-line"),
     SEP,
     ("Роздільний режим", "Ctrl+T", "toggle-split"),
-    ("Автоперенесення...", "Ctrl+Shift+W", "auto-wrap"),
+    ("Розбити на рядки...", "Ctrl+Shift+W", "auto-wrap"),
     SEP,
     ("Статистика перекладу...", "Ctrl+Shift+I", "translation-stats"),
     ("Синхронізація прогресу...", "Ctrl+Shift+P", "progress-sync"),
@@ -72,7 +72,7 @@ const REST: &[(&str, &[Item])] = &[
         ],
     ),
     ("Налаштування", &[("Параметри...", "Ctrl+,", "open-settings"), SEP, ("Палітра команд...", "F1", "cmd-palette")]),
-    ("Перенесення", &[("Файл...", "", "migrate-file"), ("Директорія...", "", "migrate-dir")]),
+    ("Перенесення", &[("Файл...", "", "migrate-file"), ("Тека...", "", "migrate-dir")]),
     ("Довідка", &[("Довідка перекладача", "", "translator-ref")]),
 ];
 

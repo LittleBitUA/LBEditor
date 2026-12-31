@@ -50,7 +50,7 @@ const invoke = {
 };
 const bridge = r => {
   const name = path.basename(r.path);
-  if (r.op === 'env') return { dataDir: '/data', args: [], cwd: '/', windows: false, customFrame: true, isPackaged: false, isPortable: false, version: '2.0.0' };
+  if (r.op === 'env') return { dataDir: '/data', args: [], cwd: '/', windows: false, customFrame: true, isPackaged: false, isPortable: false, version: '2.0.1' };
   if (r.op === 'exists') return name in data;
   if (r.op === 'read') return JSON.stringify(data[name] || {});
   if (r.op === 'stat') return { isDir: true, size: 1, mtimeMs: 0 };
