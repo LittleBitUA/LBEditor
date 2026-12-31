@@ -9,42 +9,46 @@ const [theme = 'graphite', scene = 'editor', out = 'preview.png', w = '1400', h 
 const DIST = path.join(__dirname, '../ui-dist');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
+// Звичайні написи з меню, а не репліки якоїсь справжньої гри
 const LINES = [
-  ['Kiryu-san, the clan won\'t wait.', 'Кірю-сан, клан не чекатиме.'], ['Meet me in Kamurocho.', 'Зустрінемося в Камуро-чьо.'],
-  ['You never listen, do you?', 'Ти ніколи не слухаєш, правда?'], ['I came here for answers.', 'Я прийшов по відповіді.'],
-  ['The Tojo Clan pays its debts.', 'Клан Тоджьо платить борги.'], ['Leave. While you still can.', 'Іди. Поки ще можеш.'],
+  ['Press any key to continue.', 'Натисніть будь-яку клавішу.'], ['Save your progress before you quit?', 'Зберегти поступ перед виходом?'],
+  ['Not enough space on the disk.', 'На диску бракує місця.'], ['Inventory is full.', 'Інвентар заповнено.'],
+  ['Choose a difficulty level.', 'Виберіть рівень складності.'], ['Controller disconnected.', 'Контролер від’єднано.'],
 ];
-const NAMES = ['01_opening', '02_kamurocho_gate', '03_bar_serena', '04_majima_call', '05_dojima_office', '06_rooftop', '07_taxi', '08_harbor', '09_shrine', '10_final'];
+const NAMES = ['menu_main', 'menu_pause', 'settings_audio', 'settings_video', 'controls', 'inventory', 'save_load', 'tutorial', 'errors', 'credits'];
 const files = Array.from({ length: 48 }, (_, i) => {
   const lines = Array.from({ length: 14 }, (_, k) => LINES[(i * 5 + k * 7) % 6][i % 4 === 2 || (i % 4 === 1 && k > 6) ? 0 : 1]);
-  if (i === 0) lines.splice(3, 0, 'Ти маєш превіт від Majima.');
-  return { path: `/ігри/yakuza/${i}.txt`, rel: `${NAMES[i % 10]}_${String(i + 1).padStart(2, '0')}.txt`, spreadsheet: false, lines, encoding: 'utf-8' };
+  if (i === 0) lines.splice(3, 0, 'Натисніть Start, щоб розпочяти гру.');
+  return { path: `/ігри/приклад/${i}.txt`, rel: `${NAMES[i % 10]}_${String(i + 1).padStart(2, '0')}.txt`, spreadsheet: false, lines, encoding: 'utf-8' };
 });
-const ROWS = Array.from({ length: 400 }, (_, i) => { const [en, ua] = LINES[i % 6]; const long = i % 5 === 2; return [`dlg_${String(i + 1).padStart(4, '0')}`, NAMES[i % 10], long ? en + ' I have been waiting at the gate since dawn, and nobody from the family has shown up. Not one.' : en, long ? ua + '\nЯ чекаю біля брами від світанку, і ніхто з родини не прийшов. Жоден.' : ua, i % 3 ? '' : 'перевірити звертання', String(i * 7)]; });
+const ROWS = Array.from({ length: 400 }, (_, i) => { const [en, ua] = LINES[i % 6]; const long = i % 5 === 2; return [`ui_${String(i + 1).padStart(4, '0')}`, NAMES[i % 10], long ? en + ' Everything after the last checkpoint will be lost if you leave now.' : en, long ? ua + '\nЯкщо вийти зараз, усе після останньої контрольної точки буде втрачено.' : ua, i % 3 ? '' : 'перевірити довжину', String(i * 7)]; });
 const q = v => (/[,"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
-files.push({ path: '/ігри/yakuza/dialogs.csv', rel: 'dialogs.csv', spreadsheet: false, encoding: 'utf-8', delimiter: ',', lines: [['id', 'scene', 'English', 'Українська', 'Примітка', 'offset'], ...ROWS].map(r => r.map(q).join(',')) });
-files.push({ path: '/ігри/yakuza/menu.json', rel: 'menu.json', spreadsheet: false, encoding: 'utf-8', lines: JSON.stringify({ id: 12, view: false, textInLanguage: ['PLAY', 'JOUER', 'SPIELEN', 'GIOCA', 'JUGAR', 'GRAJ'], LanguageData: [{ lang: 'en', title: 'New game' }, { lang: 'uk', title: 'Нова гра' }, { lang: 'fr', title: 'Nouvelle partie' }] }, null, 2).split('\n') });
+files.push({ path: '/ігри/приклад/dialogs.csv', rel: 'dialogs.csv', spreadsheet: false, encoding: 'utf-8', delimiter: ',', lines: [['id', 'scene', 'English', 'Українська', 'Примітка', 'offset'], ...ROWS].map(r => r.map(q).join(',')) });
+files.push({ path: '/ігри/приклад/menu.json', rel: 'menu.json', spreadsheet: false, encoding: 'utf-8', lines: JSON.stringify({ id: 12, view: false, textInLanguage: ['PLAY', 'JOUER', 'SPIELEN', 'GIOCA', 'JUGAR', 'GRAJ'], LanguageData: [{ lang: 'en', title: 'New game' }, { lang: 'uk', title: 'Нова гра' }, { lang: 'fr', title: 'Nouvelle partie' }] }, null, 2).split('\n') });
 const progress = (pct, files, totalFiles) => ({ pct, files, totalFiles, unit: 'lines' });
 const data = {
   'editor_settings.json': { theme, ui_version: 2, spellcheck_enabled: true, font_family: 'Menlo', font_size: 11 },
   'editor_sessions.json': {
-    'txtdir:/ігри/yakuza': { index: 0, timestamp: '2026-12-29T14:10:00', mode: 'other', progress: progress(64.5, 31, 48) },
-    '/ігри/nier/dialogs.json': { index: 4, timestamp: '2026-12-28T20:00:00', mode: 'ishin', progress: progress(100, 1204, 1204) },
-    '/ігри/jojo/menu.json': { index: 0, timestamp: '2026-12-20T11:00:00', mode: 'jojo', progress: progress(12, 0, 1) },
+    'txtdir:/ігри/приклад': { index: 0, timestamp: '2026-12-29T14:10:00', mode: 'other', progress: progress(64.5, 31, 48) },
+    '/ігри/приклад-2/dialogs.json': { index: 4, timestamp: '2026-12-28T20:00:00', mode: 'ishin', progress: progress(100, 1204, 1204) },
+    '/ігри/приклад-3/menu.json': { index: 0, timestamp: '2026-12-20T11:00:00', mode: 'jojo', progress: progress(12, 0, 1) },
   },
 };
-const GLOSS = { Kiryu: 'Кірю', Majima: 'Маджіма', Kamurocho: 'Камуро-чьо', 'Tojo Clan': 'клан Тоджьо' };
+const GLOSS = { Start: 'Старт', Inventory: 'Інвентар', Controller: 'Контролер' };
 const ranges = (text, re) => [...text.matchAll(re)].map(m => ({ start: m.index, end: m.index + m[0].length, text: m[0] }));
 const invoke = {
   load_dir: () => files, exists_batch: a => Object.fromEntries(a.paths.map(p => [p, true])),
-  highlight: a => ({ glossRanges: ranges(a.text, /Kiryu|Majima|Kamurocho|Tojo Clan/g), spellRanges: ranges(a.text, /превіт/g) }),
+  highlight: a => ({ glossRanges: ranges(a.text, /Start|Inventory|Controller/g), spellRanges: ranges(a.text, /розпочяти/g) }),
   menu_spec: () => ['Файл', 'Редагування', 'Словник', 'Закладки', 'Налаштування', 'Перенесення', 'Довідка'].map(title => ({ title, items: [
-    { label: 'Відкрити...', keys: 'Ctrl+O', id: 'open-file' }, { label: 'Відкрити недавнє', items: [{ label: 'yakuza', id: 'recent:a' }, null, { label: 'Очистити список', id: 'clear-recent' }] },
+    { label: 'Відкрити...', keys: 'Ctrl+O', id: 'open-file' }, { label: 'Відкрити недавнє', items: [{ label: 'приклад', id: 'recent:a' }, null, { label: 'Очистити список', id: 'clear-recent' }] },
     null, { label: 'Зберегти', keys: 'Ctrl+S', id: 'save-file' }, { label: 'Зберегти як...', keys: 'Ctrl+Shift+S', id: 'save-file-as' }, null, { label: 'Вийти', keys: 'Ctrl+Q', id: 'quit' }] })),
   analyze_translation: () => ({ pairs: 8412, terms: [
-    ['Kiryu', 'Кірю', true, 214, 214, []], ['Majima', 'Маджіма', true, 96, 93, []], ['Kamurocho', 'Камуро-чьо', true, 41, 38, [['Камурочо', 3]]], ['Tojo Clan', 'клан Тоджьо', true, 37, 37, []],
-    ['sword', 'меч', false, 24, 17, [['клинок', 5], ['шабля', 2]]], ['clan', 'клан', false, 88, 86, []], ['debt', 'борг', false, 12, 12, []], ['heat action', 'гаряча дія', false, 9, 6, [['прийом люті', 3]]],
-  ].map(([source, target, name, count, hits, v]) => ({ source, target, name, count, hits, sure: hits / count > 0.8, variants: v.map(([text, count]) => ({ text, count })), example: [`I saw the ${source} yesterday.`, `Я вчора бачив: ${target}.`] })) }),
+    ['Inventory', 'Інвентар', 214, 214, [], 'Inventory is full.', 'Інвентар заповнено.'], ['Controller', 'Контролер', 96, 93, [], 'Controller disconnected.', 'Контролер від’єднано.'],
+    ['checkpoint', 'контрольна точка', 41, 38, [['чекпойнт', 3]], 'Return to the last checkpoint?', 'Повернутися до останньої контрольної точки?'],
+    ['difficulty', 'складність', 37, 37, [], 'Choose a difficulty level.', 'Виберіть рівень складності.'],
+    ['quest', 'завдання', 24, 17, [['квест', 5], ['місія', 2]], 'Quest completed.', 'Завдання виконано.'], ['save', 'збереження', 88, 86, [], 'Delete this save?', 'Видалити це збереження?'],
+    ['volume', 'гучність', 12, 12, [], 'Music volume', 'Гучність музики'], ['skill', 'навичка', 9, 6, [['уміння', 3]], 'New skill unlocked.', 'Відкрито нову навичку.'],
+  ].map(([source, target, count, hits, v, en, ua], i) => ({ source, target, name: i < 2, count, hits, sure: hits / count > 0.8, variants: v.map(([text, count]) => ({ text, count })), example: [en, ua] })) }),
   nav_hints: () => [], calc_stats: () => ({ totalEntries: 48, totalLines: 672, totalWords: 3120, totalChars: 18240, neutralLines: 12, uaLines: 426, uaWords: 1980, uaChars: 11800, uaPct: 64.5, enLines: 234, enWords: 1140, enChars: 6440, enPct: 35.5 }),
   diff_lines: a => a.a.map((l, i) => { const same = l === a.b[i]; const s = t => ({ num: i + 1, html: t || '', type: same ? 'equal' : 'changed' }); return { left: s(l), right: s(a.b[i]) }; }),
 };
@@ -68,7 +72,7 @@ const RUN = `<script>
 (async () => {
   while (!_monacoReady || !state.spellCheckReady) await new Promise(r => setTimeout(r, 30));
   if (${JSON.stringify(scene)} !== 'welcome') {
-    await loadTxtDirectory('/ігри/yakuza');
+    await loadTxtDirectory('/ігри/приклад');
     state.entries.forEach((e, i) => { if (i % 4 === 0) state.entryTags[getEntryTagKey(e)] = { tag: 'translated' }; if (i % 7 === 3) state.entryTags[getEntryTagKey(e)] = { tag: 'edited' }; });
     state.entries[2].applyChanges(['Привіт']);
     openEntryTab(3, true); openEntryTab(5, true); selectEntryByIndex(0); refreshList(); updateProgress();
