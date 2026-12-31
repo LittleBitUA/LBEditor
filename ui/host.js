@@ -68,6 +68,7 @@ const host = (() => {
 
     dialog: (kind, defaultPath) => call('dialog', { kind, defaultPath: defaultPath || null }),
     readClipboard: () => call('plugin:clipboard-manager|read_text').catch(() => ''),
+    restoreFile: (from, to, keep) => enqueue(() => call('restore_file', { from, to, keep })),
     writeClipboard: (text) => call('plugin:clipboard-manager|write_text', { text }),
     setTitle: (title) => call('set_title', { title }),
     setBackground: (color) => call('set_background', { color }).catch(e => logError('setBackground', e)),
@@ -116,4 +117,8 @@ function reportUncaught(kind, err, where) {
   } catch (_) {}
 }
 window.addEventListener('error', e => reportUncaught('error', e.error || e.message, `${e.filename}:${e.lineno}`));
-window.addEventListener('unhandledrejection', e => reportUncaught('unhandledrejection', e.reason));
+window.addEventListener('unhandledrejection', e => {
+  // Так Monaco скасовує власні незавершені дії, коли вікно втрачає фокус
+  if (e.reason?.name === 'Canceled') return;
+  reportUncaught('unhandledrejection', e.reason);
+});

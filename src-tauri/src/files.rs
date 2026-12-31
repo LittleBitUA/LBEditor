@@ -40,6 +40,22 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> io::Result<()> {
     write_atomic_unlocked(path, data)
 }
 
+/// Повертає файл із копії. Теперішній вміст спершу лягає в `keep`; не вдалося — файл не чіпаємо.
+pub fn restore(from: &Path, to: &Path, keep: &Path) -> io::Result<()> {
+    let data = fs::read(from)?;
+    match fs::read(to) {
+        Ok(current) => {
+            if let Some(dir) = keep.parent() {
+                fs::create_dir_all(dir)?;
+            }
+            write_atomic(keep, &current)?;
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
+    write_atomic(to, &data)
+}
+
 /// Оновлює один ключ у JSON-об'єкті на диску. Пошкоджений файл не затирається,
 /// а відкладається поруч із суфіксом `.corrupt`.
 pub fn merge_json(path: &Path, key: &str, value: Value) -> Result<(), String> {
@@ -119,6 +135,18 @@ mod tests {
         write_atomic(&f, b"2").unwrap();
         assert_eq!(fs::read(&f).unwrap(), b"2");
         assert_eq!(fs::read_dir(&d).unwrap().count(), 1);
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn restore_keeps_the_replaced_file() {
+        let d = dir("restore");
+        let (f, copy, keep) = (d.join("a.txt"), d.join("old.txt"), d.join("backup/new.txt"));
+        fs::write(&f, "new").unwrap();
+        assert!(restore(&copy, &f, &keep).is_err() && fs::read(&f).unwrap() == b"new", "без копії файл цілий");
+        fs::write(&copy, "old").unwrap();
+        restore(&copy, &f, &keep).unwrap();
+        assert_eq!((fs::read(&f).unwrap(), fs::read(&keep).unwrap()), (b"old".to_vec(), b"new".to_vec()));
         fs::remove_dir_all(d).unwrap();
     }
 

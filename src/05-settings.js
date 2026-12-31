@@ -648,6 +648,7 @@ const CMD_COMMANDS = [
   { label: 'Зберегти', shortcut: 'Ctrl+S', action: () => saveFile(), cat: 'Файл' },
   { label: 'Зберегти як...', shortcut: 'Ctrl+Shift+S', action: () => saveFileAs(), cat: 'Файл' },
   { label: 'Зберегти все', shortcut: 'Ctrl+Alt+S', action: () => saveAll(), cat: 'Файл' },
+  { label: 'Повернути з копії...', action: () => showBackupsModal(), cat: 'Файл' },
   { label: 'Відкрити проєкт...', shortcut: '', action: () => openProject(), cat: 'Файл' },
   { label: 'Зберегти проєкт...', shortcut: '', action: () => saveProject(), cat: 'Файл' },
   { label: 'Порівняти зі збереженим', shortcut: 'Ctrl+D', action: () => showDiff(), cat: 'Редагування' },

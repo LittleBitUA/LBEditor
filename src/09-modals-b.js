@@ -243,11 +243,11 @@ function saveGlossaryFromModal() {
 
 // ─── Diff modal ─────────────────────────────────────────────
 
-function showDiffModal(original, current, title = 'Порівняння') {
+function showDiffModal(original, current, title = 'Порівняння', names) {
   const overlay = document.getElementById('diff-overlay');
   const modal = document.getElementById('diff-modal');
   document.getElementById('diff-title').textContent = title;
-  document.getElementById('diff-content').innerHTML = buildUnifiedDiff(original, current);
+  document.getElementById('diff-content').innerHTML = buildUnifiedDiff(original, current, names);
   overlay.classList.remove('hidden');
   modal.classList.remove('hidden');
 }
@@ -261,13 +261,13 @@ function hideDiffModal() {
 //  Unified diff
 // ═══════════════════════════════════════════════════════════
 
-function buildUnifiedDiff(orig, curr) {
+function buildUnifiedDiff(orig, curr, names = { old: 'Було', new: 'Стало' }) {
   const origLines = orig.split('\n');
   const currLines = curr.split('\n');
   if (orig === curr) return '<span class="diff-hunk">(Немає змін)</span>';
 
   const edits = myersDiff(origLines, currLines);
-  let html = `<span class="diff-del">--- Оригінал</span>\n<span class="diff-add">+++ Редаговане</span>\n`;
+  let html = `<span class="diff-del">--- ${names.old}</span>\n<span class="diff-add">+++ ${names.new}</span>\n`;
   const hunks = buildHunks(edits, origLines, currLines, 3);
   for (const hunk of hunks) {
     html += `<span class="diff-hunk">${escHtml(hunk.header)}</span>\n`;
@@ -285,6 +285,19 @@ function myersDiff(a, b) {
   if (n === 0 && m === 0) return [];
   if (n === 0) return b.map((_, i) => ({ type: 'insert', bIdx: i }));
   if (m === 0) return a.map((_, i) => ({ type: 'delete', aIdx: i }));
+  // Однакові початок і кінець не порівнюємо: у великих файлах це майже все
+  let head = 0, tail = 0;
+  while (head < n && head < m && a[head] === b[head]) head++;
+  while (tail < n - head && tail < m - head && a[n - 1 - tail] === b[m - 1 - tail]) tail++;
+  if (head || tail) {
+    const same = (k, ai, bi) => Array.from({ length: k }, (_, i) => ({ type: 'equal', aIdx: ai + i, bIdx: bi + i }));
+    const middle = myersDiff(a.slice(head, n - tail), b.slice(head, m - tail)).map(e => {
+      if (e.aIdx !== undefined) e.aIdx += head;
+      if (e.bIdx !== undefined) e.bIdx += head;
+      return e;
+    });
+    return same(head, 0, 0).concat(middle, same(tail, n - tail, m - tail));
+  }
   if (n * m > 25000000) return simpleDiff(a, b);
 
   const dp = new Array(n + 1);

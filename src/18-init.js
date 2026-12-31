@@ -293,7 +293,7 @@ function setupKeyboard() {
       if (!pwOverlay.classList.contains('hidden')) { dismissPowerWarning(); return; }
       if (isFindDialogVisible()) { hideFindDialog(); getActiveEditor()?.focus(); return; }
       if (!document.getElementById('cmd-palette-overlay').classList.contains('hidden')) { hideCmdPalette(); return; }
-      for (const id of ['bookmarks-overlay', 'history-overlay', 'migrate-overlay', 'compare-overlay', 'stats-overlay', 'progress-overlay', 'wrap-overlay', 'freq-overlay', 'terms-overlay', 'settings-overlay', 'glossary-overlay', 'diff-overlay', 'info-overlay', 'ref-overlay', 'modal-overlay']) {
+      for (const id of ['diff-overlay', 'info-overlay', 'modal-overlay', 'backups-overlay', 'bookmarks-overlay', 'history-overlay', 'migrate-overlay', 'compare-overlay', 'stats-overlay', 'progress-overlay', 'wrap-overlay', 'freq-overlay', 'terms-overlay', 'settings-overlay', 'glossary-overlay', 'ref-overlay']) {
         const ol = document.getElementById(id);
         if (!ol.classList.contains('hidden')) {
           if (id === 'info-overlay' && _closeInfo) { _closeInfo(); return; }
@@ -423,6 +423,7 @@ function setupIPC() {
       case 'save-file':     await saveFile(); break;
       case 'save-file-as':  await saveFileAs(); break;
       case 'save-all':      await saveAll(); break;
+      case 'restore-backup': showBackupsModal(); break;
       case 'close-all':     await closeAllFiles(); break;
       case 'migrate-file':  showMigrateModal('file'); break;
       case 'migrate-dir':   showMigrateModal('dir'); break;
@@ -793,6 +794,7 @@ function init() {
       setupMigrateModal();
       setupBookmarksPanel();
       setupHistoryPanel();
+      setupBackupsPanel();
       setupCmdPalette();
       setupMinimap();
       setupSplitHandle();

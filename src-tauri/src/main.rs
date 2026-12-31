@@ -39,6 +39,11 @@ async fn read_text(path: PathBuf, delimiter: Option<String>) -> Res<text::TextFi
 }
 
 #[tauri::command]
+async fn restore_file(from: PathBuf, to: PathBuf, keep: PathBuf) -> Res<()> {
+    blocking(move || files::restore(&from, &to, &keep)).await?.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn read_raw(path: PathBuf) -> Res<String> {
     let data = blocking(move || std::fs::read(path)).await?.map_err(|e| e.to_string())?;
     Ok(String::from_utf8_lossy(&data).into_owned())
@@ -333,7 +338,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            exists_batch, read_raw, set_title, read_text, write_text, read_bytes, write_bytes, merge_json, load_dir, calc_stats, scan_freq, analyze_translation, nav_hints,
+            exists_batch, read_raw, restore_file, set_title, read_text, write_text, read_bytes, write_bytes, merge_json, load_dir, calc_stats, scan_freq, analyze_translation, nav_hints,
             diff_lines, migrate_file, migrate_dir, set_glossary, load_dictionary, highlight, dialog, set_background,
             native_glass, ui_ready, menu_spec, menu_click, refresh_recent, quit, reveal, open_external, check_update, install_update
         ])

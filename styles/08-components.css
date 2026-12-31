@@ -15,6 +15,8 @@
 }
 
 /* Alert-level modals (info, ask) must appear above content modals (schema, stats, etc.) */
+/* Порівняння відкривають з історії та копій, тож воно вище за них */
+#diff-overlay { z-index: 1050; }
 #info-overlay, #modal-overlay { z-index: 1100; }
 
 .modal {
@@ -389,4 +391,4 @@ select option:checked {
 .theme-editor-hint {
   font-size: 11px; color: var(--text-muted); text-align: center; padding: 20px 0;
 }
-
+

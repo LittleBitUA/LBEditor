@@ -605,17 +605,9 @@ function onPeriodicBackupTick() {
 // the periodic timer and, when backup_on_save is on, right before each save.
 function backupFileTimestamped(filePath) {
   try {
-    const dir = nodePath.dirname(filePath);
-    const backupDir = nodePath.join(dir, 'backup');
+    const target = backupTarget(filePath), backupDir = nodePath.dirname(target);
+    const ext = nodePath.extname(filePath), base = nodePath.basename(filePath, ext);
     if (!fs.existsSync(backupDir)) fs.mkdirSync(backupDir, { recursive: true });
-
-    const base = nodePath.basename(filePath, nodePath.extname(filePath));
-    const ext = nodePath.extname(filePath);
-    const d = new Date();
-    const pad = n => String(n).padStart(2, '0');
-    const stamp = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}-${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
-    const backupName = `${base}-${stamp}${ext}`;
-    const target = nodePath.join(backupDir, backupName);
     if (fs.existsSync(target)) return; // same second — nothing new to keep
 
     fs.copyFileSync(filePath, target);
@@ -623,6 +615,19 @@ function backupFileTimestamped(filePath) {
   } catch (e) {
     logError('backupFileTimestamped:' + filePath, e);
   }
+}
+
+/** Куди ляже копія, зроблена цієї секунди. */
+function backupTarget(filePath) {
+  const ext = nodePath.extname(filePath), d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const stamp = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}-${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
+  return nodePath.join(nodePath.dirname(filePath), 'backup', `${nodePath.basename(filePath, ext)}-${stamp}${ext}`);
+}
+
+function backupDate(name, base, ext) {
+  const [y, mo, d, h, mi, s] = name.slice(base.length + 1, name.length - ext.length).split('-').map(Number);
+  return new Date(y, mo - 1, d, h, mi, s);
 }
 
 // Копії саме цього файлу, від найстарішої. Порівнюємо весь час у назві, а не
@@ -660,8 +665,7 @@ function hasRecentBackup(filePath) {
   const ext = nodePath.extname(filePath), base = nodePath.basename(filePath, ext);
   const last = backupsOf(backupDir, base, ext).pop();
   if (!last) return false;
-  const [y, mo, d, h, mi, s] = last.slice(base.length + 1, last.length - ext.length).split('-').map(Number);
-  return Date.now() - new Date(y, mo - 1, d, h, mi, s).getTime() < AUTOSAVE_BACKUP_GAP_MS;
+  return Date.now() - backupDate(last, base, ext).getTime() < AUTOSAVE_BACKUP_GAP_MS;
 }
 
 // Pre-save backup of every file that is about to be rewritten.

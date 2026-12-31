@@ -92,6 +92,41 @@ const body = async (T, dir) => {
     check(load({ ...file, backup_on_save: false }).backup_on_save === false, 'вимкнене вручну має лишитися');
     if (kept === null) fs.unlinkSync(SETTINGS_FILE); else fs.writeFileSync(SETTINGS_FILE, kept);
   });
+  await step('повернення з копії', async () => {
+    const shown = (id) => !document.getElementById(id).classList.contains('hidden');
+    const rows = () => [...document.querySelectorAll('#backups-list .hist-row')];
+    const press = (row, i) => row.querySelectorAll('button')[i].click();
+    const esc = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const file = state.entries[0].filePath;
+    selectEntryByIndex(0); _monacoFlat.setValue('добра версія'); await saveFile();
+    await wait(1100); _monacoFlat.setValue('зіпсована'); await saveFile();
+    showBackupsModal();
+    check(shown('backups-overlay') && rows().length === 10, 'копій: ' + rows().length);
+    press(rows()[0], 0); await until(() => shown('diff-overlay'), 'порівняння');
+    const diff = document.getElementById('diff-content').textContent, box = document.getElementById('diff-modal').getBoundingClientRect();
+    check(diff.includes('-зіпсована') && diff.includes('+добра версія'), 'порівняння: ' + diff);
+    check(document.elementFromPoint(box.left + box.width / 2, box.top + 20).closest('#diff-modal'), 'порівняння під вікном копій');
+    esc(); check(!shown('diff-overlay') && shown('backups-overlay'), 'Esc закрив не те');
+
+    _monacoFlat.setValue('ще не збережене');
+    press(rows()[0], 1); await until(() => shown('modal-overlay'), 'запитання'); esc(); await wait(50);
+    check(text() === 'ще не збережене' && fs.readFileSync(file) === 'зіпсована\n', 'скасування змінило файл');
+    press(rows()[0], 1); await until(() => shown('modal-overlay'), 'запитання');
+    [...document.querySelectorAll('#modal-overlay button')].find(b => b.textContent === 'Повернути копію').click();
+    await until(() => dom.statusText.textContent.startsWith('Повернуто копію'), 'повернення');
+    check(fs.readFileSync(file) === 'добра версія\n' && text() === 'добра версія' && !state.entries[0].dirty && !editorDirty(), 'текст: ' + text());
+    check(state.entries[0].file === 'a.txt' && !shown('backups-overlay'), 'запис після повернення');
+    check(fs.readFileSync(listBackups(file)[0].path) === 'зіпсована\n', 'попередній файл не збережено');
+
+    // Найстаріша копія повертається, хоча нова копія витісняє саме її
+    await restoreBackup(file, listBackups(file).pop());
+    check(text() === 'x' && listBackups(file).length === 10, 'найстаріша: ' + text());
+
+    const failing = restoreBackup(file, { path: p('нема.txt'), date: new Date() });
+    await until(() => shown('info-overlay'), 'помилка повернення');
+    check(fs.readFileSync(file) === 'x', 'файл змінено після помилки'); _closeInfo(); await failing;
+    const log = nodePath.join(host.env.dataDir, 'editor_errors.log'); if (fs.existsSync(log)) fs.unlinkSync(log);
+  });
   await step('збереження не мовчить', async () => {
     const e = state.entries[0], real = e.filePath, status = () => dom.statusText.textContent;
     const shown = (id) => !document.getElementById(id).classList.contains('hidden');
@@ -172,6 +207,9 @@ const body = async (T, dir) => {
     check(state.appMode === 'ishin' && state.entries.length === 2, 'записи');
     selectEntryByIndex(1); _monacoFlat.setValue('Світ\nбій'); await saveFile();
     check(!state.entries[1].dirty, 'збережено');
+    await restoreBackup(state.filePath, listBackups(state.filePath)[0]);
+    check(state.entries.length === 2 && state.currentIndex === 1 && text().includes('World'), 'повернення JSON: ' + text());
+    _monacoFlat.setValue('Світ\nбій'); await saveFile();
   });
   await step('JoJo', async () => { await loadJoJoJson(p('jojo.json')); _monacoFlat.setValue(text().replace('three', 'три')); await saveFile(); });
   await step('xlsx з проєкту', async () => {
@@ -182,6 +220,12 @@ const body = async (T, dir) => {
     selectEntryByIndex(0);
     _ssStartEditing(_ssCellAt(1, 1)); _ssEditingCell.input.value = 'текст';
     await saveFile();
+    const saved = listBackups(p('книга.xlsx'))[0];
+    await compareBackup(p('книга.xlsx'), saved);
+    check(document.getElementById('diff-content').textContent.includes('-a,текст'), 'порівняння книг'); hideDiffModal();
+    await restoreBackup(p('книга.xlsx'), saved);
+    check(state.entries[0].text[1] === 'a,text', 'повернення книги: ' + state.entries[0].text);
+    _ssStartEditing(_ssCellAt(1, 1)); _ssEditingCell.input.value = 'текст'; await saveFile();
     const back = await _makeSpreadsheetEntry(p('книга.xlsx'), 0);
     check(back.text.join('|') === 'k,v|a,текст|b,"два\nрядки"' && back._xlsxSheets['Два'][0] === 'z,5', 'книга після запису: ' + JSON.stringify(back.text));
   });
@@ -364,7 +408,7 @@ const script = `(async () => {
   const out = [];
   const errors = [];
   window.addEventListener('error', e => errors.push(String(e.message)));
-  window.addEventListener('unhandledrejection', e => errors.push('rejection: ' + (e.reason && e.reason.stack || e.reason)));
+  window.addEventListener('unhandledrejection', e => e.reason?.name !== 'Canceled' && errors.push('rejection: ' + (e.reason && e.reason.stack || e.reason)));
   const T = {
     note(text) { out.push('✔ ' + text); },
     check(ok, msg) { if (!ok) throw new Error(msg); },

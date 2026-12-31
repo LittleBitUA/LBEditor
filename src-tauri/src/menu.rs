@@ -22,6 +22,7 @@ const FILE_2: &[Item] = &[
     ("Зберегти", "Ctrl+S", "save-file"),
     ("Зберегти як...", "Ctrl+Shift+S", "save-file-as"),
     ("Зберегти все", "Ctrl+Alt+S", "save-all"),
+    ("Повернути з копії...", "", "restore-backup"),
     SEP,
     ("Закрити все", "", "close-all"),
     SEP,

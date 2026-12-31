@@ -1299,6 +1299,22 @@
   </div>
 
   <!-- ═══ HISTORY PANEL ═══ -->
+  <div id="backups-overlay" class="modal-overlay hidden">
+    <div id="backups-modal" class="modal hidden" style="max-width:560px">
+      <div class="modal-header">
+        <span>Повернути з копії</span>
+        <span class="modal-header-sub" id="backups-file"></span>
+        <button class="modal-close" id="backups-close">&times;</button>
+      </div>
+      <div class="modal-body" style="padding:0">
+        <div id="backups-list" class="history-list"></div>
+        <div id="backups-empty" class="hidden" style="text-align:center;padding:40px;color:var(--text-secondary)"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="backups-close-btn">Закрити</button>
+      </div>
+    </div>
+  </div>
   <div id="history-overlay" class="modal-overlay hidden">
     <div id="history-modal" class="modal hidden" style="max-width:560px">
       <div class="modal-header">
