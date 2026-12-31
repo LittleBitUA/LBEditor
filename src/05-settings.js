@@ -10,7 +10,9 @@ function loadSettings() {
       if (stored && typeof stored === 'object') {
         // Темна була типовою до 2.0: хто її не міняв, отримує нову типову
         if (!stored.ui_version && (stored.theme || 'dark') === 'dark') delete stored.theme;
-        Object.assign(result, stored);
+        // До 2.0.2 копія перед збереженням була типово вимкнена: вмикаємо всім один раз
+        if ((stored.ui_version || 0) < 3) delete stored.backup_on_save;
+        Object.assign(result, stored, { ui_version: DEFAULT_SETTINGS.ui_version });
       }
     }
   } catch (e) { logError('loadSettings', e); }

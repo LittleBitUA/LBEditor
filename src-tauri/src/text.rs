@@ -184,12 +184,25 @@ pub struct DirFile {
     pub error: Option<String>,
 }
 
+/// Копія, яку зробила сама програма: `назва-РРРР-ММ-ДД-гг-хх-сс.txt`.
+fn is_backup_name(path: &Path) -> bool {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let parts: Vec<&str> = stem.rsplitn(7, '-').collect();
+    parts.len() == 7 && parts[..6].iter().zip([2, 2, 2, 2, 2, 4]).all(|(p, n)| p.len() == n && p.bytes().all(|b| b.is_ascii_digit()))
+}
+
 fn collect(dir: &Path, exts: &[String], out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     for item in fs::read_dir(dir)? {
         let item = item?;
         let path = item.path();
         if item.file_type()?.is_dir() {
+            let from = out.len();
             collect(&path, exts, out)?;
+            // Власні копії не показуємо як тексти гри, інші файли з теки backup лишаємо
+            if item.file_name() == "backup" {
+                let found = out.split_off(from);
+                out.extend(found.into_iter().filter(|p| p.parent() != Some(path.as_path()) || !is_backup_name(p)));
+            }
         } else {
             let name = item.file_name().to_string_lossy().to_lowercase();
             if exts.iter().any(|e| name.ends_with(e.as_str())) {
@@ -239,6 +252,22 @@ mod tests {
         }
         assert_eq!(decode(b"caf\xe9"), ("café".to_string(), "latin1"));
         assert_eq!(encode("café", "latin1").0, b"caf\xe9");
+    }
+
+    #[test]
+    fn own_backups_are_not_game_texts() {
+        let d = std::env::temp_dir().join(format!("lb-backup-{}", std::process::id()));
+        fs::create_dir_all(d.join("backup")).unwrap();
+        for f in ["a.txt", "backup/a-2026-12-31-10-20-30.txt", "backup/game-1-2.txt"] {
+            fs::write(d.join(f), "x").unwrap();
+        }
+        let names = |path: PathBuf| {
+            let req = LoadDir { path, exts: vec![".txt".into()], delimiters: HashMap::new() };
+            load_dir(&req).unwrap().into_iter().map(|f| f.rel.replace('\\', "/")).collect::<Vec<_>>()
+        };
+        assert_eq!(names(d.clone()), ["a.txt", "backup/game-1-2.txt"]);
+        assert_eq!(names(d.join("backup")).len(), 2, "саму теку копій можна відкрити");
+        fs::remove_dir_all(d).unwrap();
     }
 
     #[test]

@@ -9,12 +9,12 @@ const DEFAULT_BACKUP_KEEP = 10;
 
 const DEFAULT_SETTINGS = {
   theme: 'glass',
-  ui_version: 2,
+  ui_version: 3,
   font_family: 'Consolas',
   font_size: 11,
   autosave_enabled: false,
   autosave_interval: 30,
-  backup_on_save: false,
+  backup_on_save: true,
   periodic_backup: false,
   periodic_backup_interval: 300,
   confirm_on_switch: true,

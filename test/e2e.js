@@ -70,6 +70,28 @@ const body = async (T, dir) => {
     check(e.dirty && e.originalText[0] === 'перша', 'стан ' + e.dirty);
     await saveTxtSingleEntry(e);
   });
+  await step('резервна копія перед збереженням', async () => {
+    const dir = p('тека/backup'), e = state.entries[0], ls = (re) => fs.readdirSync(dir).filter(n => re.test(n));
+    check(state.settings.backup_on_save === true, 'типово вимкнено');
+    for (const n of fs.readdirSync(dir)) fs.unlinkSync(nodePath.join(dir, n));
+    const before = fs.readFileSync(e.filePath);
+    selectEntryByIndex(0); _monacoFlat.setValue('нова версія'); await saveFile();
+    const made = ls(/^a-/);
+    check(made.length === 1 && fs.readFileSync(nodePath.join(dir, made[0])) === before, 'Ctrl+S: ' + made);
+    await wait(1100); e.applyChanges(['авто']); await saveTxtFiles(true);
+    check(!e.dirty && ls(/^a-/).length === 1, 'автозбереження витісняє копії: ' + ls(/^a-/));
+    for (let i = 10; i < 25; i++) fs.writeFileSync(nodePath.join(dir, `a-2020-01-01-00-00-${i}.txt`), 'x');
+    fs.writeFileSync(nodePath.join(dir, 'a-b-2020-01-01-00-00-00.txt'), 'чужа');
+    e.applyChanges(['ще раз']); await saveAll();
+    check(ls(/^a-2/).length === 10 && ls(/^a-b-/).length === 1, 'зайві копії: ' + fs.readdirSync(dir));
+
+    const file = JSON.parse(JSON.stringify(state.settings));
+    const load = (s) => { fs.writeFileSync(SETTINGS_FILE, JSON.stringify(s)); return loadSettings(); };
+    const kept = fs.existsSync(SETTINGS_FILE) ? fs.readFileSync(SETTINGS_FILE) : null;
+    check(load({ ...file, ui_version: 2, backup_on_save: false }).backup_on_save === true, 'старі налаштування');
+    check(load({ ...file, backup_on_save: false }).backup_on_save === false, 'вимкнене вручну має лишитися');
+    if (kept === null) fs.unlinkSync(SETTINGS_FILE); else fs.writeFileSync(SETTINGS_FILE, kept);
+  });
   await step('збереження не мовчить', async () => {
     const e = state.entries[0], real = e.filePath, status = () => dom.statusText.textContent;
     const shown = (id) => !document.getElementById(id).classList.contains('hidden');

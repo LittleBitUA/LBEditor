@@ -625,16 +625,21 @@ function backupFileTimestamped(filePath) {
   }
 }
 
+// Копії саме цього файлу, від найстарішої. Порівнюємо весь час у назві, а не
+// лише початок: інакше копії «a-b.txt» рахувалися б за копії «a.txt».
+function backupsOf(backupDir, base, ext) {
+  const stamp = /^-\d{4}(-\d\d){5}$/;
+  return fs.readdirSync(backupDir)
+    .filter(n => n.startsWith(base) && n.endsWith(ext) && stamp.test(n.slice(base.length, n.length - ext.length)))
+    .sort();
+}
+
 // Keep only the newest N copies of one file. Without this, backup/ grew for
 // the lifetime of the project next to the user's game files.
 function pruneBackups(backupDir, base, ext) {
   try {
     const keep = Math.max(1, parseInt(state.settings.backup_keep, 10) || DEFAULT_BACKUP_KEEP);
-    const prefix = base + '-';
-    const mine = fs.readdirSync(backupDir)
-      .filter(n => n.startsWith(prefix) && n.endsWith(ext))
-      // the timestamp is fixed-width, so a plain string sort is chronological
-      .sort();
+    const mine = backupsOf(backupDir, base, ext);
     for (let i = 0; i < mine.length - keep; i++) {
       try { fs.unlinkSync(nodePath.join(backupDir, mine[i])); } catch (e) {
         logError('pruneBackups:unlink', e);
@@ -645,11 +650,25 @@ function pruneBackups(backupDir, base, ext) {
   }
 }
 
+// Автозбереження спрацьовує щопівхвилини й за кілька хвилин витіснило б усі
+// давніші копії, тому для нього досить однієї на цей проміжок.
+const AUTOSAVE_BACKUP_GAP_MS = 10 * 60 * 1000;
+
+function hasRecentBackup(filePath) {
+  const backupDir = nodePath.join(nodePath.dirname(filePath), 'backup');
+  if (!fs.existsSync(backupDir)) return false;
+  const ext = nodePath.extname(filePath), base = nodePath.basename(filePath, ext);
+  const last = backupsOf(backupDir, base, ext).pop();
+  if (!last) return false;
+  const [y, mo, d, h, mi, s] = last.slice(base.length + 1, last.length - ext.length).split('-').map(Number);
+  return Date.now() - new Date(y, mo - 1, d, h, mi, s).getTime() < AUTOSAVE_BACKUP_GAP_MS;
+}
+
 // Pre-save backup of every file that is about to be rewritten.
-function backupBeforeSave(filePaths) {
+function backupBeforeSave(filePaths, auto = false) {
   if (!state.settings.backup_on_save) return;
   for (const p of filePaths) {
-    if (p && fs.existsSync(p)) backupFileTimestamped(p);
+    if (p && fs.existsSync(p) && !(auto && hasRecentBackup(p))) backupFileTimestamped(p);
   }
 }
 

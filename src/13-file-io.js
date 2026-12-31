@@ -1064,6 +1064,7 @@ async function _saveFileAs() {
       if (!entry) return;
       const filePath = await host.dialog('save-file', entry.filePath || entry.file);
       if (!filePath) return;
+      backupBeforeSave([filePath]);
       if (_SPREADSHEET_EXTS.includes(nodePath.extname(filePath).toLowerCase())) {
         if (!entry._isSpreadsheet && !entry._isCsv) {
           await showInfo('Не збережено', 'Книгу Excel можна зробити лише з таблиці. Для цього файлу виберіть інше розширення, наприклад .txt.');
@@ -1094,7 +1095,7 @@ async function _saveFileAs() {
 }
 
 async function writeJson(filePath, silent = false) {
-  backupBeforeSave([filePath]);
+  backupBeforeSave([filePath], silent);
   let blob;
   const saved = state.entries.map(e => [e, _snapshot(e.text), _snapshot(e.speakers)]);
   try {
@@ -1266,7 +1267,8 @@ async function _entryWorkbook(entry) {
   return wb;
 }
 
-async function saveTxtSingleEntry(entry) {
+async function saveTxtSingleEntry(entry, silent = false) {
+  backupBeforeSave([entry.filePath], silent);
   if (entry._isSpreadsheet && entry._xlsxSourcePath) {
     const saved = _snapshot(entry.text);
     await host.writeWorkbook(await _entryWorkbook(entry), entry._xlsxSourcePath);
@@ -1283,14 +1285,13 @@ async function saveTxtSingleEntry(entry) {
 
 async function saveTxtFiles(silent = false) {
   if (!state.entries.some(e => e.dirty)) { if (!silent) setStatus(_nothingSavedText()); return; }
-  backupBeforeSave(state.entries.filter(e => e.dirty).map(e => e.filePath));
   let ok = 0;
   const errs = [];
 
   for (const entry of state.entries) {
     if (!entry.dirty) continue;
     try {
-      await saveTxtSingleEntry(entry);
+      await saveTxtSingleEntry(entry, silent);
       ok++;
     } catch (e) {
       errs.push(`${entry.file}: ${e.message}`);
@@ -1370,7 +1371,7 @@ async function saveJoJoJson(silent = false) {
     if (!filePath) return;
     state.filePath = filePath;
   }
-  backupBeforeSave([state.filePath]);
+  backupBeforeSave([state.filePath], silent);
 
   // Split single entry text back into array lines
   const text = state.entries.length > 0 ? state.entries[0].text : '';
