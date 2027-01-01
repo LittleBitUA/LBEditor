@@ -56,7 +56,14 @@ function pinCurrentTab() {
   }
 }
 
-function closeEntryTab(entryIdx) {
+async function closeEntryTab(entryIdx) {
+  if (!_openTabs.includes(entryIdx)) return;
+  if (state.currentIndex === entryIdx) {
+    // Надруковане ще не в записі: без цього воно зникло б разом із вкладкою
+    if (_ssViewActive || editorDirty()) await applyChanges();
+    // Схема не прийняла правок — вкладка лишається, щоб їх не втратити
+    if (!_ssViewActive && editorDirty()) return;
+  }
   const pos = _openTabs.indexOf(entryIdx);
   if (pos < 0) return;
   _openTabs.splice(pos, 1);
@@ -69,6 +76,9 @@ function closeEntryTab(entryIdx) {
       onListItemClick(newIdx);
     } else {
       state.currentIndex = -1;
+      if (_ssViewActive) hideSpreadsheetView();
+      if (_tableViewActive) hideTableView();
+      document.getElementById('editor-main').classList.add('no-entry');
       if (_monacoFlat) _monacoFlat.setValue('');
       if (_monacoText) _monacoText.setValue('');
       if (_monacoSp) _monacoSp.setValue('');

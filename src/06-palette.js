@@ -14,6 +14,7 @@
   { label: 'Перенести переклад: тека', action: () => showMigrateModal('dir'), cat: 'Перенесення' },
   { label: 'Показати всі символи', action: () => toggleWhitespace(), cat: 'Редагування' },
   { label: 'Відкрити або закрити бічну панель', action: () => toggleSidePanel(), cat: 'Вигляд' },
+  { label: 'Показати або сховати список файлів', action: () => toggleEntryList(), cat: 'Вигляд' },
   { label: 'Вигляд: список ліворуч', action: () => setLayout('list-left'), cat: 'Вигляд' },
   { label: 'Вигляд: список праворуч', action: () => setLayout('list-right'), cat: 'Вигляд' },
   { label: 'Вигляд: список зверху', action: () => setLayout('list-top'), cat: 'Вигляд' },

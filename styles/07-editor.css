@@ -17,6 +17,16 @@
   overflow: hidden;
 }
 
+/* Усі вкладки закрито: порожній редактор приймав би текст, якому нема куди дітися */
+#editor-main.no-entry > * { display: none !important; }
+#editor-main.no-entry::after {
+  content: "Виберіть файл у списку";
+  margin: auto;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+#list-toggle { flex-shrink: 0; margin-left: -6px; }
+
 #flat-editor-container {
   flex: 1;
   display: flex;
@@ -243,4 +253,4 @@ textarea.editor-dirty {
 /* Monaco editor uses its own scrollbar — no custom scrollbar needed */
 
 .hidden { display: none !important; }
-
+

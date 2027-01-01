@@ -1,7 +1,7 @@
 'use strict';
 // Знімок інтерфейсу з ui-dist/ у Chrome без Tauri, на вигаданих даних.
 //   node build.js && node design/preview.js <тема> <сцена> <файл.png> [ширина висота]
-// Сцени: welcome, editor, settings, themes, find, palette, menu, appmenu, terms, compare, stats, backups, table, columns, schema, regex
+// Сцени: welcome, editor, settings, themes, find, palette, menu, appmenu, terms, compare, stats, backups, table, columns, closed, nolist, schema, regex
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { spawn } = require('child_process');
 
@@ -54,7 +54,7 @@ const invoke = {
 };
 const bridge = r => {
   const name = path.basename(r.path);
-  if (r.op === 'env') return { dataDir: '/data', args: [], cwd: '/', windows: false, customFrame: true, isPackaged: false, isPortable: false, version: '2.0.2' };
+  if (r.op === 'env') return { dataDir: '/data', args: [], cwd: '/', windows: false, customFrame: true, isPackaged: false, isPortable: false, version: '2.0.3' };
   if (r.op === 'exists') return name in data;
   if (r.op === 'read') return JSON.stringify(data[name] || {});
   if (r.op === 'stat') return { isDir: true, size: 1, mtimeMs: 0 };
@@ -66,6 +66,7 @@ window.__TAURI__ = { event: { listen: async () => {} }, core: { invoke: (c, args
 </script>`;
 const SCENES = {
   welcome: '', editor: '', settings: 'showSettingsModal();', find: "showFindDialog('replace');", palette: 'showCmdPalette();', terms: 'showTermsModal(); await runTermsAnalysis();', appmenu: "await openAppMenu(0); appMenu.panels[0].querySelectorAll('.ctx-item')[1].dispatchEvent(new MouseEvent('mouseenter'));", menu: "document.querySelectorAll('.entry-item')[3].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 380, clientY: 180 }));", themes: "showSettingsModal(); document.querySelector('[data-tab=themes]').click();", table: "selectEntryByIndex(48); state.settings.table_row_lines = 1; showSpreadsheetView(state.entries[48]); _ssSelect(3, 3); document.querySelector('.ss-scroll').scrollTop = 300;", columns: "selectEntryByIndex(48); setTableView(state.entries[48], { hidden: [1, 5] }); state.settings.table_row_lines = 3; loadEditor(); _ssSelect(3, 3); showSchemaModal();", schema: "selectEntryByIndex(49); showSchemaModal(); document.querySelector('[data-path=\"textInLanguage.0\"]').click(); document.querySelector('[data-path=\"textInLanguage.5\"]').click();", regex: "selectEntryByIndex(49); showSchemaModal(); document.getElementById('schema-custom-add').click(); const rx = document.getElementById('schema-custom-regex'); rx.value = '\"lang\": \"uk\",\\\\n\\\\s*\"title\": \"(.*)\"'; rx.dispatchEvent(new Event('input'));",
+  closed: 'selectEntryByIndex(48); for (const t of [..._openTabs]) await closeEntryTab(t);', nolist: 'selectEntryByIndex(48); toggleEntryList();',
   compare: 'showCompareModal(0, 1);', stats: 'showStatsModal();',
   backups: "listBackups = () => [0, 1, 2].map(i => ({ path: '', date: new Date(2026, 11, 31 - i, 14 - i, 5 + i * 17, 20) })); showBackupsModal();",
 };

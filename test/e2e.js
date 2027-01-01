@@ -313,6 +313,27 @@ const body = async (T, dir) => {
     document.getElementById('ss-pin-check').click(); await wait(30); check(at() < -100, 'відкріплення: ' + at()); document.getElementById('ss-pin-check').click();
     e.revert(); state.settings.table_row_lines = 1; loadEditor();
   });
+  await step('таблиця: список файлів і закриття вкладки', async () => {
+    const visible = (id) => document.getElementById(id).offsetWidth > 0;
+    const i = state.entries.findIndex(e => e.file === 't.csv'), j = state.entries.findIndex(e => !isTableEntry(e));
+    selectEntryByIndex(i);
+    check(visible('left-panel') && visible('spreadsheet-container'), 'таблиця сховала список');
+    const toggle = document.getElementById('list-toggle');
+    setLayout('list-right');
+    toggle.click(); check(!visible('left-panel'), 'список не сховався');
+    toggle.click(); check(visible('left-panel') && state.settings.layout === 'list-right', 'список не повернувся на своє місце');
+    setLayout('list-left');
+    const closeAll = async () => { for (const t of [..._openTabs]) await closeEntryTab(t); };
+    await closeAll();
+    check(state.currentIndex === -1 && !_ssViewActive && !visible('spreadsheet-container') && !visible('flat-editor-container'), 'таблиця лишилася після закриття вкладки');
+    await onListItemClick(i); check(visible('spreadsheet-container'), 'таблиця не відкрилася знову');
+    await onListItemClick(j); check(visible('flat-editor-container') && !visible('spreadsheet-container'), 'текст після таблиці');
+    const e = state.entries[j], old = text();
+    _monacoFlat.setValue(old + '\nнадруковане');
+    await closeAll();
+    check(state.currentIndex === -1 && e.dirty && e.toFlat().includes('надруковане'), 'закриття вкладки стерло надруковане');
+    e.revert(); await onListItemClick(j); check(text() === old, 'повернення тексту');
+  });
   await step('схема: елементи списків', async () => {
     selectEntryByIndex(state.entries.findIndex(e => e.file === 'm.json')); showSchemaModal();
     const box = (path) => document.querySelector(`#schema-tree [data-path="${path}"]`);

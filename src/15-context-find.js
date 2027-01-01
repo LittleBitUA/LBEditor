@@ -1927,6 +1927,8 @@ function setupToolbar() {
   document.getElementById('tb-undo').addEventListener('click', () => undoLastChange());
   document.getElementById('tb-redo').addEventListener('click', () => redoLastChange());
 
+  document.getElementById('list-toggle').addEventListener('click', toggleEntryList);
+
   // Side panel
   document.getElementById('tb-side-panel').addEventListener('click', () => toggleSidePanel());
   document.getElementById('tb-original').addEventListener('click', () => toggleOriginalSidePanel());
@@ -1957,6 +1959,18 @@ function setLayout(id) {
   // Save
   state.settings.layout = id;
   saveSettings(state.settings);
+}
+
+function toggleEntryList() {
+  const layout = state.settings.layout || 'list-left';
+  if (layout === 'editor-only') {
+    setLayout(state.settings.layout_with_list || 'list-left');
+  } else {
+    state.settings.layout_with_list = layout;
+    setLayout('editor-only');
+  }
+  // Ширина стовпців залежить від ширини вікна таблиці
+  if (_ssViewActive) { _ssCommitEdit(); _rebuildSpreadsheetTable(_ssCurrentEntry, true); }
 }
 
 function setupFindDialog() {

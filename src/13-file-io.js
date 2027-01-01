@@ -487,10 +487,6 @@ function showSpreadsheetView(entry) {
   _ssApplyLook();
   _rebuildSpreadsheetTable(entry, same);
 
-  // Hide left panel for spreadsheet (sheets are in bottom tabs)
-  document.getElementById('left-panel').style.display = 'none';
-  document.getElementById('split-handle').style.display = 'none';
-
   // Render sheet tabs at the bottom (Google Sheets style)
   renderSheetTabs(entry);
 }
@@ -844,9 +840,6 @@ function hideSpreadsheetView() {
   const ssBar = document.getElementById('ss-sheet-tabs-bar');
   if (ssBar) { ssBar.style.display = 'none'; ssBar.innerHTML = ''; }
   _ssViewActive = false;
-  // Restore left panel
-  document.getElementById('left-panel').style.display = '';
-  document.getElementById('split-handle').style.display = '';
 }
 
 function _colLetter(idx) {

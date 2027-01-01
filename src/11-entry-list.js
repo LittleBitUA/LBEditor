@@ -878,6 +878,7 @@ function loadEditor(deferHeavy) {
   if (!_monacoReady) return;
   const entry = state.entries[state.currentIndex];
   state.loadingEditor = true;
+  document.getElementById('editor-main').classList.remove('no-entry');
 
   // Always clear find state when switching entries
   _find.matches = [];
